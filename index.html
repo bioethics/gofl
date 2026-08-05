@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>GOFL v0</title>
+<style>
+  /* ── BOOT LOADER — painted on the very first frame (before the game scripts
+     at the bottom of <body> finish loading), so a slow cold start reads as a
+     splash rather than a blank hang. Removed once boot completes / on load. ── */
+  #boot-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #f4ecd8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    color: #1c2418;
+    transition: opacity 0.45s ease;
+  }
+  #boot-loader.hidden { opacity: 0; pointer-events: none; }
+  #boot-loader .boot-title { font-size: 56px; font-weight: 700; letter-spacing: 0.06em; line-height: 1; }
+  #boot-loader .boot-sub { font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0.5; }
+  #boot-loader .boot-spinner {
+    width: 26px; height: 26px;
+    border: 3px solid rgba(42, 58, 38, 0.22);
+    border-top-color: #2a3a26;
+    border-radius: 50%;
+    animation: bootspin 0.8s linear infinite;
+  }
+  @keyframes bootspin { to { transform: rotate(360deg); } }
+
+  :root {
+    --sky-top: #b8cdd1;
+    --sky-bot: #8aa9ad;
+    --ground: #5a7355;
+    --ground-mid: #4a6347;
+    --ground-dark: #34472f;
+    --ground-line: #2a3a26;
+    --ball: #f7f3e8;
+    --ball-shadow: #1c2418;
+    --aim: #1c2418;
+    --hud: #1c2418;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1a1208; }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  canvas {
+    display: block;
+    background: linear-gradient(to bottom, var(--sky-top), var(--sky-bot));
+    cursor: crosshair;
+  }
+  /* --- GAME HUD (top-left): shots / slams / flaps / money --- */
+  #game-hud {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    color: var(--hud);
+    background: rgba(244, 236, 216, 0.55);
+    padding: 11px 14px 9px;
+    border: 1px solid rgba(28, 36, 24, 0.18);
+    pointer-events: none;
+    line-height: 1.55;
+    backdrop-filter: blur(2px);
+    min-width: 156px;
+    z-index: 10;
+  }
+  .gh-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    align-items: baseline;
+  }
+  .gh-label {
+    font-size: 9px;
+    opacity: 0.55;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .gh-pips {
+    font-size: 13px;
+    letter-spacing: 0.16em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .gh-pips .empty { opacity: 0.28; }
+  .gh-pips .infinite { font-size: 16px; letter-spacing: 0; }
+  .gh-pips .ss-pip { color: #e08820; }
+  .gh-pips .ss-pip.empty { opacity: 0.35; }
+  /* Super-flap "flight ready" pip — appended to the Flaps row. Blue while a flight
+     is banked for this shot; dims to grey (like an empty pip) once it's been spent. */
+  .gh-pips .sf-pip { color: #3b9eff; margin-left: 7px; text-shadow: 0 0 5px rgba(59,158,255,0.55); }
+  .gh-pips .sf-pip.empty { color: var(--hud); opacity: 0.3; text-shadow: none; }
+  .gh-pips .bonus-pip { color: #ffd666; text-shadow: 0 0 6px rgba(255,214,102,0.6); }
+  /* Run-level stats (Round, $) sit below a divider, set apart from the
+     per-shot resource rows (Shots / Slams / Flaps) above. */
+  .gh-row-divided {
+    border-top: 1px solid rgba(28, 36, 24, 0.18);
+    margin-top: 7px;
+    padding-top: 6px;
+  }
+  /* Rubies (◆, left) and in-run $ (right) share one row below the divider. */
+  .gh-money-row { margin-top: 4px; align-items: baseline; }
+  .gh-money {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Rubies (◆) — per-course first-sink currency, aligned left opposite the $ */
+  .gh-gems {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #b83030;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Hidden during terrain editor — gameplay state is irrelevant in author mode */
+  body.editing #game-hud { display: none; }
+  #tweaks {
+    display: none;
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    color: var(--hud);
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    line-height: 1.8;
+    background: rgba(244, 236, 216, 0.4);
+    padding: 10px 14px;
+    border: 1px solid rgba(42, 24, 16, 0.2);
+  }
+  #tweaks label {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: center;
+  }
+  #tweaks input {
+    width: 80px;
+    accent-color: var(--ground-dark);
+  }
+  #tweaks span { min-width: 32px; text-align: right; }
+
+  /* --- GLIDER LIVE-TUNING PANEL (toggle: ` key or editor "✈ glider") --- */
+  #plane-tweaks {
+    display: none;
+    position: fixed;
+    top: 70px;
+    right: 16px;
+    width: 250px;
+    max-height: 80vh;
+    overflow-y: auto;
+    z-index: 220;
+    background: rgba(14, 17, 13, 0.92);
+    border: 1px solid #2a3a26;
+    backdrop-filter: blur(4px);
+    padding: 12px 14px 10px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    color: #c8e0c0;
+  }
+  #plane-tweaks .pt-title {
+    font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: #aef4c0; margin-bottom: 8px;
+  }
+  #plane-tweaks .pt-readout {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+    padding: 5px 8px; margin-bottom: 10px;
+    background: rgba(90, 240, 160, 0.08); border: 1px solid rgba(90, 240, 160, 0.25);
+    color: #9ad8a0; font-variant-numeric: tabular-nums;
+  }
+  #plane-tweaks .pt-readout.hot { color: #ff9a4a; border-color: rgba(255, 140, 60, 0.5); background: rgba(255, 120, 40, 0.10); }
+  #plane-tweaks .pt-row {
+    display: grid; grid-template-columns: 84px 1fr 36px; align-items: center;
+    gap: 7px; margin-bottom: 5px; font-size: 9px;
+  }
+  #plane-tweaks .pt-name { letter-spacing: 0.04em; opacity: 0.7; white-space: nowrap; }
+  #plane-tweaks input[type=range] { width: 100%; accent-color: #5af0a0; cursor: pointer; }
+  #plane-tweaks .pt-val { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; opacity: 0.9; }
+  #plane-tweaks .pt-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  #plane-tweaks .pt-actions button {
+    flex: 1; min-width: 70px; padding: 7px 6px; background: rgba(90, 240, 160, 0.10);
+    border: 1px solid rgba(90, 240, 160, 0.35); color: #c8e0c0; font-family: inherit;
+    font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+    transition: background 0.12s;
+  }
+  #plane-tweaks .pt-actions button:hover { background: rgba(90, 240, 160, 0.24); }
+  #plane-tweaks .pt-status { font-size: 8px; letter-spacing: 0.06em; opacity: 0.55; margin-top: 8px; font-style: italic; }
+
+  /* --- HOLE COMPLETE MENU --- */
+  #hole-menu {
+    display: none;
+    position: fixed;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  #hole-menu.visible { display: flex; }
+  #hole-menu-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(16, 17, 20, 0.55);
+    backdrop-filter: blur(2px);
+    animation: fadeIn 0.4s ease;
+  }
+  #hole-menu-card {
+    position: relative;
+    background: #f4ecd8;
+    border: 2px solid #2a3a26;
+    padding: 40px 52px 36px;
+    text-align: center;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    color: #1c2418;
+    animation: slideUp 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    min-width: 280px;
+  }
+  #hole-menu-card .star-row {
+    font-size: 28px;
+    letter-spacing: 6px;
+    margin-bottom: 14px;
+    opacity: 0;
+    animation: popIn 0.5s 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  #hole-menu-card .hole-label {
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    opacity: 0.5;
+    margin-bottom: 4px;
+  }
+  #hole-menu-card .hole-num {
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  #hole-menu-card .stroke-line {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.55;
+    margin-bottom: 32px;
+  }
+  /* Shop framing variant — used when ball ran out of shots without sinking */
+  #hole-menu-card.shop-only .star-row {
+    font-size: 11px;
+    letter-spacing: 0.4em;
+    margin-bottom: 14px;
+    color: rgba(28, 36, 24, 0.55);
+  }
+  #hole-menu-card.shop-only .hole-num { display: none; }
+  #hole-menu-card.shop-only .hole-label {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 1;
+    margin-bottom: 4px;
+    color: rgba(28, 36, 24, 0.85);
+  }
+  #hole-menu-card.shop-only .stroke-line { margin-bottom: 24px; }
+
+  /* Victory state — course complete */
+  #hole-menu-card.victory .shop { display: none; }
+  #hole-menu-card.victory .shop-money { display: none; }
+  #hole-menu-card.victory .divider { display: none; }
+  #hole-menu-card.victory .star-row { font-size: 28px; letter-spacing: 0.2em; }
+  #hole-menu-card.victory .hole-label {
+    font-size: 11px; letter-spacing: 0.25em; text-transform: uppercase;
+    color: rgba(28,36,24,0.55); margin-bottom: 6px; font-weight: 400;
+  }
+  #hole-menu-card.victory .hole-num { font-size: 38px; margin-bottom: 4px; }
+  #hole-menu-card.victory .stroke-line { margin-bottom: 28px; }
+  #hole-menu-card.victory #btn-restart { margin-top: 0; }
+
+  /* Earnings row, shown after a successful sink */
+  #hole-menu-card .earnings {
+    margin: -18px 0 24px;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    color: #2a3a26;
+    opacity: 0;
+    animation: popIn 0.5s 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  #hole-menu-card .earnings b { font-size: 17px; }
+  #hole-menu-card .earnings-bonus {
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    opacity: 0.5;
+    margin-top: 5px;
+  }
+  /* First-sink ruby badge — shown when this sink flipped the flag red → green */
+  #hole-menu-card .gem-badge {
+    margin: -14px 0 22px;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: #b83030;
+    opacity: 0;
+    animation: popIn 0.5s 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  /* Shop section */
+  #hole-menu-card .shop {
+    margin-bottom: 18px;
+    text-align: left;
+  }
+  #hole-menu-card .shop-title {
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    opacity: 0.5;
+    margin-bottom: 10px;
+    text-align: center;
+  }
+  .shop-row {
+    display: grid;
+    grid-template-columns: 70px 1fr auto;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 6px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .shop-row .shop-label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+  /* Super-variant rows visually attach to the parent ability above them:
+     tighter top spacing, a left indent + corner glyph to suggest hierarchy. */
+  .shop-row.shop-row-super {
+    margin-top: -2px;
+    margin-bottom: 10px;
+  }
+  .shop-row.shop-row-super .shop-label {
+    padding-left: 14px;
+    position: relative;
+    opacity: 0.85;
+  }
+  .shop-row.shop-row-super .shop-label::before {
+    content: "↳";
+    position: absolute;
+    left: 0;
+    top: 0;
+    opacity: 0.45;
+    font-weight: 400;
+  }
+  .shop-row .shop-current {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    padding-left: 4px;
+  }
+  /* Ruby exotic row — the shop's single gem-priced item this visit. Set apart
+     from the $ rows by a ruby stripe + tinted wash; the buy button charges
+     ◆, never dollars, and never goes on sale. */
+  .shop-row.shop-row-gem {
+    margin: 12px -10px 10px;
+    padding: 7px 10px 8px;
+    background: linear-gradient(90deg, rgba(184, 48, 48, 0.10), rgba(184, 48, 48, 0.02));
+    border-left: 2px solid #b83030;
+  }
+  .shop-row.shop-row-gem .shop-label {
+    color: #b83030;
+    opacity: 1;
+    font-weight: 700;
+  }
+  .shop-row.shop-row-gem .shop-label::after {
+    content: "◆ exotic";
+    display: block;
+    font-size: 7px;
+    letter-spacing: 0.16em;
+    opacity: 0.65;
+    margin-top: 2px;
+  }
+  .shop-row.shop-row-gem .shop-buy {
+    border-color: rgba(184, 48, 48, 0.55);
+    color: #b83030;
+    font-weight: 700;
+  }
+  .shop-row.shop-row-gem .shop-buy:hover:not(:disabled) {
+    background: #b83030;
+    border-color: #b83030;
+    color: #f4ecd8;
+  }
+  .shop-buy {
+    padding: 6px 12px;
+    background: transparent;
+    color: #1c2418;
+    border: 1px solid rgba(42, 58, 38, 0.4);
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+    min-width: 78px;
+    position: relative;
+    overflow: visible;
+  }
+  .shop-buy:hover:not(:disabled) {
+    background: #2a3a26;
+    color: #f4ecd8;
+    border-color: #2a3a26;
+  }
+  .shop-buy:disabled {
+    opacity: 0.32;
+    cursor: not-allowed;
+  }
+  .shop-buy.on-sale {
+    animation: sale-pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes sale-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(196, 119, 42, 0); }
+    50% { box-shadow: 0 0 0 5px rgba(196, 119, 42, 0.3); }
+  }
+  .sale-tag {
+    position: absolute;
+    top: -10px;
+    right: -6px;
+    background: #d4251a;
+    color: #fff;
+    font-size: 7px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 2px 5px;
+    transform: rotate(5deg);
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 10;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    font-family: inherit;
+  }
+  .sale-original {
+    display: block;
+    font-size: 7px;
+    text-decoration: line-through;
+    opacity: 0.65;
+    line-height: 1;
+    margin-bottom: 2px;
+  }
+  .gp-focus {
+    background: #2a3a26 !important;
+    color: #f4ecd8 !important;
+    border-color: #2a3a26 !important;
+    outline: 2px solid #8aab82;
+    outline-offset: 2px;
+  }
+  #btn-restart.gp-focus {
+    outline: 2px solid #8aab82;
+    outline-offset: 2px;
+  }
+  #hole-menu-card .shop-money {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: center;
+    margin-bottom: 16px;
+    opacity: 0.85;
+  }
+  #hole-menu-card .shop-money b {
+    font-size: 14px;
+    margin-left: 4px;
+  }
+  #hole-menu-card .shop-money .shop-gems {
+    margin-left: 12px;
+    color: #b83030;
+    font-weight: 700;
+    font-size: 12px;
+  }
+  #hole-menu-card .shop-money.infinite b {
+    font-size: 18px;
+  }
+  #hole-menu-card .divider {
+    width: 100%;
+    height: 1px;
+    background: rgba(42,58,38,0.18);
+    margin-bottom: 24px;
+  }
+  #btn-restart {
+    width: 100%;
+    padding: 11px 0;
+    background: #2a3a26;
+    color: #f4ecd8;
+    border: none;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  #btn-restart:hover { background: #1c2418; }
+  #hole-menu-card .fun-fact,
+  #start-menu-card .fun-fact {
+    margin: 12px auto 0;
+    font-size: 11px;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+    color: rgba(42, 58, 38, 0.66);
+    /* Serif italic so the fact reads like a printed footnote on the scorecard,
+       set apart from the monospace UI around it. */
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    text-align: center;
+    max-width: 280px;
+  }
+  #hole-menu-card .fun-fact b,
+  #start-menu-card .fun-fact b {
+    display: block;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-style: normal;
+    font-weight: 600;
+    font-size: 8px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    opacity: 0.6;
+    margin-bottom: 5px;
+  }
+  /* The start-menu fact auto-cycles, so its box is pinned to a fixed height —
+     otherwise a longer or shorter fact would reflow (and re-centre) the whole
+     card each time it changes. Sized to fit ~90% of facts outright; the rare
+     long paragraph scrolls inside without ever resizing the card. */
+  #start-menu-card .fun-fact {
+    height: 84px;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  #start-menu-card .fun-fact::-webkit-scrollbar { width: 6px; }
+  #start-menu-card .fun-fact::-webkit-scrollbar-thumb { background: rgba(42, 58, 38, 0.25); border-radius: 4px; }
+  #start-menu-card .fun-fact::-webkit-scrollbar-track { background: transparent; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes popIn { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+
+  /* ── START / LEVEL-PICKER MENU ── */
+  /* Same visual language as #hole-menu so it feels like the same family
+     of overlays. Shown on first load and when the player picks "change
+     course" from the editor bar. */
+  #start-menu {
+    display: none;
+    position: fixed;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    z-index: 150;
+  }
+  #start-menu.visible { display: flex; }
+  #start-menu-backdrop {
+    position: absolute;
+    inset: 0;
+    /* Lighter than it used to be (was 0.62 + blur 3px) so the living course
+       behind the card reads through — attract mode wants to be seen. A soft
+       vignette keeps the cream card legible against a busy sky. */
+    background: radial-gradient(ellipse at center, rgba(16, 17, 20, 0.30) 0%, rgba(16, 17, 20, 0.52) 100%);
+    backdrop-filter: blur(1.5px);
+    animation: fadeIn 0.4s ease;
+  }
+  #start-menu-card {
+    position: relative;
+    background: #f4ecd8;
+    border: 2px solid #2a3a26;
+    padding: 44px 56px 38px;
+    text-align: center;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    color: #1c2418;
+    animation: slideUp 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    min-width: 320px;
+  }
+  /* Embossed club roundel above the wordmark — the "pseudo-respectability". */
+  #start-menu-card .club-crest {
+    width: 46px; height: 46px;
+    margin: 0 auto 8px;
+    opacity: 0.9;
+    animation: popIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  #start-menu-card .club-crest svg { display: block; }
+  #start-menu-card .title {
+    font-size: 46px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  /* Double ledger rule under the title — reads like a printed scorecard. */
+  #start-menu-card .ledger-rule {
+    width: 62%;
+    height: 3px;
+    margin: 0 auto 8px;
+    border-top: 1px solid rgba(42, 58, 38, 0.55);
+    border-bottom: 1px solid rgba(42, 58, 38, 0.55);
+  }
+  #start-menu-card .subtitle {
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    opacity: 0.55;
+    margin-bottom: 26px;
+  }
+  /* `backwards` fill (not `forwards`/`both`): the entrance holds the hidden
+     start-state during its stagger delay, then hands control BACK to the base
+     styles when it finishes — so the :hover transform below isn't overridden. */
+  @keyframes rowIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .level-btn {
+    display: block;
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 14px 18px;
+    background: transparent;
+    color: #1c2418;
+    border: 1px solid rgba(42, 58, 38, 0.42);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s, border-color 0.12s, transform 0.12s;
+    animation: rowIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .level-btn:hover, .level-btn.gp-focus {
+    background: #2a3a26;
+    color: #f4ecd8;
+    border-color: #2a3a26;
+    transform: translateX(4px);
+  }
+  .level-btn .level-name {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+  .level-btn .level-desc {
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    opacity: 0.65;
+    white-space: normal;
+    word-wrap: break-word;
+  }
+  .level-btn:hover .level-desc, .level-btn.gp-focus .level-desc { opacity: 0.85; }
+
+  /* ── COURSE LIST — scrollable so the picker stays bounded as courses grow. */
+  #course-list {
+    max-height: 52vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin-right: -8px;   /* let the scrollbar sit in the padding gutter */
+    padding-right: 8px;
+  }
+  #course-list::-webkit-scrollbar { width: 7px; }
+  #course-list::-webkit-scrollbar-thumb { background: rgba(42, 58, 38, 0.30); border-radius: 4px; }
+  #course-list::-webkit-scrollbar-track { background: transparent; }
+
+  /* Each course button carries a theme-coloured stripe down its left edge
+     (colour set inline from the entry's `accent`). */
+  #course-list .level-btn { border-left-width: 4px; }
+
+  /* Ledger-style section rules — "CHAMPIONSHIP COURSES" / "EXPLORATION" — with
+     a hairline extending to each side. Non-button, so gamepad focus skips them. */
+  #course-list .list-section {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 16px 2px 9px;
+    font-size: 8px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    opacity: 0.5;
+    animation: rowIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  #course-list .list-section:first-child { margin-top: 2px; }
+  #course-list .list-section::before,
+  #course-list .list-section::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(42, 58, 38, 0.25);
+  }
+
+  /* Per-course scorecard glyph — sits in the icon slot in place of the old dot. */
+  .level-btn .course-glyph { display: block; width: 22px; height: 22px; }
+
+  /* Course row: theme swatch | name/desc | Best/Par score panel. */
+  .level-btn .level-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .level-btn .level-icon {
+    flex: 0 0 auto;
+    width: 22px; height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Default icon — a small theme-coloured swatch (accent set inline). Swapped
+     for a custom <img> when a course defines an `icon` path. */
+  .level-dot { width: 13px; height: 13px; border-radius: 50%; display: block; }
+  .level-icon-img { width: 22px; height: 22px; object-fit: contain; }
+  .level-btn .level-text { flex: 1 1 auto; min-width: 0; }
+  .level-btn .level-score {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  /* Golf-notation best (E / −3 / +4) — colour set inline per tier (green/gold/red). */
+  .score-best { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; line-height: 1; }
+  /* "PAR M" / "SUPER PAR K" — muted; gold once you've made par. */
+  .score-par { font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.6; }
+  .score-par.better { color: #d9a441; opacity: 0.95; }
+
+  /* Victory star-row tint by tier earned this run. */
+  #hole-menu-card.victory .star-row.tier-ribbon { color: #6f9a55; }
+  #hole-menu-card.victory .star-row.tier-trophy { color: #d9a441; }
+  #hole-menu-card.victory .star-row.tier-cherry { color: #d0473a; }
+
+  /* ── META TOOLS — compact icon row, set apart from the course list.
+     Home for non-course actions (ball picker, day/night, future profile). ── */
+  .menu-tools {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(42, 58, 38, 0.22);
+  }
+  .menu-tool {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 11px 6px 9px;
+    background: transparent;
+    color: #1c2418;
+    border: 1px solid rgba(42, 58, 38, 0.30);
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s, border-color 0.12s, opacity 0.12s;
+  }
+  .menu-tool:hover, .menu-tool.gp-focus {
+    background: #2a3a26;
+    color: #f4ecd8;
+    border-color: #2a3a26;
+  }
+  .menu-tool .tool-icon { font-size: 17px; line-height: 1; }
+  .menu-tool .tool-label {
+    font-size: 8px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+  .menu-tool.is-off { opacity: 0.5; }
+  .menu-tool.is-off:hover, .menu-tool.is-off.gp-focus { opacity: 1; }
+
+  body.menu-open #game-hud,
+  body.menu-open #tweaks { display: none; }
+
+  /* ── BALL PICKER — showcase header + card grid ──────────── */
+  /* Selected ball gets a hero "showcase" panel up top (big sprite + flavour
+     text); below it every ball is a compact square card. No stat readouts
+     here — the mutator is where numbers live. */
+  .ball-showcase {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: linear-gradient(135deg, rgba(200,220,185,0.5), rgba(240,235,220,0.35));
+    border: 1.5px solid rgba(42,58,38,0.35);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 14px;
+    text-align: left;
+  }
+  .ball-showcase canvas { flex-shrink: 0; }
+  .ball-showcase-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .ball-showcase-name {
+    font-size: 13px; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; color: #1c2418;
+  }
+  .ball-showcase-desc {
+    font-size: 10px; line-height: 1.45; font-style: italic;
+    color: rgba(28,36,24,0.62);
+  }
+  .ball-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .ball-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 12px 4px 9px;
+    min-height: 92px;
+    background: rgba(240,235,220,0.5);
+    border: 1.5px solid rgba(44,58,38,0.16);
+    border-radius: 10px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.12s, background 0.12s, border-color 0.12s, box-shadow 0.12s;
+  }
+  .ball-card:hover:not(:disabled) {
+    transform: translateY(-2px);
+    background: rgba(235,230,210,0.85);
+    border-color: rgba(42,58,38,0.45);
+    box-shadow: 0 3px 10px rgba(28,36,24,0.14);
+  }
+  .ball-card.selected {
+    border-color: #2a3a26;
+    background: rgba(200,220,185,0.65);
+    box-shadow: 0 0 0 1px #2a3a26;
+  }
+  .ball-card.selected::after {
+    content: '✓';
+    position: absolute;
+    top: -7px; right: -7px;
+    width: 18px; height: 18px;
+    background: #2a3a26; color: #f4ecd8;
+    border-radius: 50%;
+    font-size: 11px; line-height: 18px; text-align: center;
+  }
+  .ball-card.locked { opacity: 0.38; cursor: not-allowed; }
+  .ball-card.purchasable {
+    opacity: 1; cursor: pointer;
+    border-style: dashed; border-color: rgba(42,58,38,0.5);
+  }
+  .ball-card-name {
+    font-size: 8px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: #1c2418;
+    line-height: 1.3; text-align: center;
+  }
+  .ball-card-sub {
+    font-size: 8px; letter-spacing: 0.06em;
+    color: rgba(28,36,24,0.55);
+  }
+  .ball-card-sub.price { color: #8a6a10; font-weight: 700; }
+
+  /* ── MEDALS BALANCE (ball menu + profile header) ── */
+  .menu-medals {
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    opacity: 0.72;
+    margin-bottom: 14px;
+  }
+  .menu-medals b { font-size: 14px; color: #2a3a26; margin-right: 4px; letter-spacing: 0.04em; }
+
+  /* ── PROFILE SCREEN ── */
+  .profile-stats { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; }
+  .profile-stat {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #1c2418;
+    border-bottom: 1px solid rgba(42, 58, 38, 0.12); padding-bottom: 5px;
+  }
+  .profile-stat-label { opacity: 0.6; }
+  .profile-stat-value { font-weight: 700; font-size: 12px; }
+  .profile-section-title {
+    font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase;
+    opacity: 0.45; margin-bottom: 10px; text-align: center;
+  }
+  .profile-ach-list {
+    display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px;
+    max-height: 232px; overflow-y: auto; padding-right: 4px;
+  }
+  .profile-ach { display: flex; align-items: center; gap: 10px; text-align: left; }
+  .profile-ach-mark { font-size: 13px; line-height: 1.3; flex-shrink: 0; width: 14px; }
+  .profile-ach.earned .profile-ach-mark { color: #2a3a26; }
+  .profile-ach.locked { opacity: 0.45; }
+  .profile-ach-text { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: #1c2418; opacity: 0.7; flex: 1; }
+  .profile-ach-text b { font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; font-size: 10px; opacity: 1; }
+  .profile-ach-medals {
+    flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+    color: #2a3a26; opacity: 0.75;
+  }
+  .profile-reset { text-align: center; opacity: 0.55; }
+  .profile-reset:hover { opacity: 1; }
+  .profile-reset.armed { color: #c84830; border-color: #c84830; opacity: 1; }
+  .profile-reset.armed:hover { background: #c84830; color: #f4ecd8; border-color: #c84830; }
+
+  /* ── PERKS SCREEN ── */
+  .perk-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .perk-row {
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(240,235,220,0.55);
+    border: 1.5px solid rgba(44,58,38,0.18);
+    border-radius: 8px; padding: 9px 12px;
+    text-align: left; cursor: pointer; font-family: inherit;
+    transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+  }
+  .perk-row:disabled { opacity: 0.4; cursor: not-allowed; }
+  .perk-row.affordable { border-style: dashed; border-color: rgba(42,58,38,0.5); }
+  .perk-row.owned.active { border-color: #2a3a26; background: rgba(200,220,185,0.6); }
+  .perk-row:not(:disabled):hover { background: rgba(220,215,195,0.85); }
+  .perk-info { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+  .perk-name { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #1c2418; }
+  .perk-desc { font-size: 10px; opacity: 0.6; color: #1c2418; }
+  .perk-chip {
+    flex-shrink: 0; font-size: 9px; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; padding: 4px 9px; border-radius: 20px;
+    border: 1px solid rgba(42,58,38,0.35); color: #1c2418; opacity: 0.7;
+  }
+  .perk-row.owned.active .perk-chip { background: #2a3a26; color: #f4ecd8; border-color: #2a3a26; opacity: 1; }
+  .perk-row.owned:not(.active) .perk-chip { opacity: 0.5; }
+  .perk-hint {
+    font-size: 9px; letter-spacing: 0.06em; text-align: center;
+    opacity: 0.5; font-style: italic; margin-bottom: 14px; color: #1c2418;
+  }
+
+  /* ── ACHIEVEMENT TOAST NOTIFICATIONS (bottom-right, stacking) ── */
+  #ach-toast-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 400;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .ach-toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: linear-gradient(135deg, rgba(30, 23, 8, 0.93), rgba(8, 8, 12, 0.9));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(210, 168, 48, 0.5);
+    border-radius: 10px;
+    color: #f0ede8;
+    padding: 13px 36px 14px 13px;
+    min-width: 234px;
+    max-width: 304px;
+    position: relative;
+    overflow: hidden;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+    animation: toastPop 0.5s cubic-bezier(0.18, 1.3, 0.4, 1) both,
+               toastGlow 1.6s ease-out 0.1s both;
+  }
+  /* Gold trophy badge — pops and rotates in, then sits with a soft glow */
+  .ach-toast-badge {
+    flex: 0 0 auto;
+    width: 34px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 28%, #ffe7a0, #d2a830 68%, #9a7416);
+    box-shadow: 0 0 10px rgba(230, 190, 90, 0.6), inset 0 1px 2px rgba(255, 255, 255, 0.55);
+    animation: badgePop 0.6s cubic-bezier(0.18, 1.5, 0.4, 1) 0.08s both;
+  }
+  .ach-toast-body { min-width: 0; }
+  /* A diagonal light streak that sweeps across the card once on appear */
+  .ach-toast-shine {
+    position: absolute; top: 0; left: -60%;
+    width: 55%; height: 100%;
+    background: linear-gradient(105deg, transparent, rgba(255, 240, 200, 0.26), transparent);
+    transform: skewX(-18deg);
+    animation: toastSheen 0.9s ease-out 0.2s both;
+    pointer-events: none;
+  }
+  /* Countdown bar — depletes over the auto-dismiss duration */
+  .ach-toast::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, rgba(210, 168, 48, 0.35), rgba(255, 225, 140, 0.85));
+    animation: toastProgress var(--toast-dur, 8s) linear forwards;
+  }
+  @keyframes toastProgress { from { width: 100%; } to { width: 0%; } }
+  .ach-toast.dismissing {
+    animation: toastSlideOut 0.22s ease forwards;
+  }
+  .ach-toast.dismissing::after { display: none; }
+  .ach-toast-head {
+    font-size: 8px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #e8c25a;
+    margin-bottom: 4px;
+  }
+  .ach-toast-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    color: #fff7e6;
+  }
+  .ach-toast-desc {
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: rgba(240, 237, 232, 0.6);
+    margin-top: 3px;
+  }
+  .ach-toast-medals {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    color: #2a2007;
+    background: linear-gradient(135deg, #ffe7a0, #d2a830);
+    padding: 1px 7px;
+    border-radius: 8px;
+    margin-top: 7px;
+    letter-spacing: 0.04em;
+  }
+  .ach-toast-close {
+    position: absolute;
+    top: 8px;
+    right: 9px;
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.3);
+    font-size: 15px;
+    line-height: 1;
+    padding: 2px 5px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: color 0.12s;
+  }
+  .ach-toast-close:hover { color: rgba(255, 255, 255, 0.9); }
+  @keyframes toastPop {
+    0%   { opacity: 0; transform: translateX(40px) scale(0.85); }
+    60%  { opacity: 1; transform: translateX(-4px) scale(1.02); }
+    100% { opacity: 1; transform: translateX(0) scale(1); }
+  }
+  @keyframes badgePop {
+    0%   { transform: scale(0) rotate(-40deg); }
+    60%  { transform: scale(1.25) rotate(8deg); }
+    100% { transform: scale(1) rotate(0); }
+  }
+  @keyframes toastSheen {
+    from { left: -60%; }
+    to   { left: 130%; }
+  }
+  @keyframes toastGlow {
+    0%   { box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), 0 0 24px 5px rgba(230, 190, 90, 0.6); }
+    100% { box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(230, 190, 90, 0); }
+  }
+  @keyframes toastSlideOut {
+    to { opacity: 0; transform: translateX(28px) scale(0.96); }
+  }
+
+  /* ── SHOP "?" INFO BUTTON + META EXPLAINER POPUP ── */
+  .shop-info-btn {
+    position: absolute; top: 12px; right: 12px;
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 1px solid rgba(42,58,38,0.35); background: transparent;
+    color: #1c2418; opacity: 0.45; cursor: pointer;
+    font-family: inherit; font-size: 11px; line-height: 1; font-weight: 700;
+    transition: opacity 0.12s, background 0.12s, color 0.12s;
+  }
+  .shop-info-btn:hover { opacity: 1; background: #2a3a26; color: #f4ecd8; border-color: #2a3a26; }
+  #meta-info { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; z-index: 300; }
+  #meta-info.visible { display: flex; }
+  #meta-info-backdrop { position: absolute; inset: 0; background: rgba(16,17,20,0.66); backdrop-filter: blur(3px); animation: fadeIn 0.25s ease; }
+  #meta-info-card {
+    position: relative; background: #f4ecd8; border: 2px solid #2a3a26;
+    padding: 30px 34px 26px; max-width: 340px; text-align: left; color: #1c2418;
+    animation: slideUp 0.3s cubic-bezier(0.22,1,0.36,1);
+  }
+  .meta-info-title {
+    font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    text-align: center; margin-bottom: 16px;
+  }
+  #meta-info-card p { font-size: 11px; line-height: 1.55; margin-bottom: 11px; opacity: 0.82; }
+  #meta-info-card p b { font-weight: 700; }
+  #meta-info-card p b.medal { color: #b8860b; }
+  #meta-info-card p b.gem { color: #b83030; }
+  #meta-info-card .meta-info-foot { font-style: italic; opacity: 0.6; font-size: 10px; margin-bottom: 18px; }
+  #meta-info-close {
+    width: 100%; padding: 10px 0; background: #2a3a26; color: #f4ecd8; border: none;
+    font-family: inherit; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+    cursor: pointer; transition: background 0.15s;
+  }
+  #meta-info-close:hover { background: #1c2418; }
+
+  /* ── PROCEDURAL CONFIG PANEL ── */
+  .proc-config { text-align: left; }
+  .proc-title {
+    font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+    opacity: 0.45; margin-bottom: 16px; text-align: center;
+  }
+  .proc-row {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 11px; font-size: 10px;
+    letter-spacing: 0.07em; text-transform: uppercase; color: #1c2418;
+  }
+  .proc-row label { width: 110px; opacity: 0.6; flex-shrink: 0; }
+  .proc-row input[type=range] { flex: 1; accent-color: #2a3a26; cursor: pointer; }
+  .pc-val { width: 40px; text-align: right; font-weight: 700; font-size: 11px; opacity: 0.85; }
+  .pc-options { display: flex; gap: 5px; }
+  .pc-opt {
+    padding: 4px 10px; background: transparent;
+    border: 1px solid rgba(42,58,38,0.4); color: #1c2418;
+    font-family: inherit; font-size: 10px;
+    letter-spacing: 0.07em; text-transform: uppercase; cursor: pointer;
+    transition: background 0.1s, color 0.1s;
+  }
+  .pc-opt.active, .pc-opt:hover { background: #2a3a26; color: #f4ecd8; border-color: #2a3a26; }
+  .pc-seed-input {
+    flex: 1; font-family: inherit; font-size: 11px; padding: 4px 8px;
+    background: rgba(42,58,38,0.06); border: 1px solid rgba(42,58,38,0.35);
+    color: #1c2418; outline: none;
+  }
+  .pc-seed-input::placeholder { opacity: 0.4; }
+  .proc-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .proc-actions .level-btn { flex: 1; text-align: center; margin-bottom: 0; }
+  #pc-generate { background: #2a3a26; color: #f4ecd8; border-color: #2a3a26; }
+  #pc-generate:hover { background: #1a2a16; }
+
+  /* ── TERRAIN EDITOR ── */
+  #terrain-editor-bar {
+    display: none;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 44px;
+    background: rgba(14,17,13,0.92);
+    border-top: 1px solid #2a3a26;
+    align-items: center;
+    gap: 0;
+    z-index: 200;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10px;
+    color: #8aab82;
+    backdrop-filter: blur(4px);
+  }
+  #terrain-editor-bar.visible { display: flex; }
+  /* Colour swatch for the recolour tool — a compact native picker in the bar. */
+  #terrain-editor-bar .te-color {
+    width: 26px; height: 22px; padding: 0; cursor: pointer;
+    border: 1px solid #2a5a2a; border-radius: 3px; background: transparent;
+    align-self: center; flex: 0 0 auto;
+  }
+  #terrain-editor-bar .te-btn#te-recolor.active { background: #2a1a0a; color: #ffcf8a; }
+  #terrain-editor-bar .te-label {
+    padding: 0 16px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #4a6347;
+    border-right: 1px solid #2a3a26;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  #terrain-editor-bar .te-label b { color: #c8e0c0; margin-right: 6px; }
+  .te-btn {
+    padding: 0 14px;
+    height: 100%;
+    background: none;
+    border: none;
+    border-right: 1px solid #2a3a26;
+    color: #8aab82;
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.1s, color 0.1s;
+    white-space: nowrap;
+  }
+  .te-btn:hover { background: #1a221a; color: #c8e0c0; }
+  .te-btn.te-export { color: #e0a030; }
+  .te-btn.te-export:hover { background: rgba(224,160,48,0.08); }
+  .te-btn.te-close { color: #c84830; }
+  .te-btn.te-close:hover { background: rgba(200,72,48,0.1); }
+  .te-btn.te-obj-btn.active { background: #1a3a1a; color: #e0f0d8; }
+  .te-btn.te-infinite.active { background: #3a2e10; color: #f0d080; }
+  .te-btn.te-mode-default.active { background: #1a2a1a; color: #c8e0c0; }
+  .te-btn.te-grass.active     { background: #0e2a0a; color: #7ecf4a; }
+  .te-btn.te-ice.active       { background: #0a1c2e; color: #a8d8f0; }
+  .te-btn.te-repulsor.active  { background: #001410; color: #00e4d0; }
+  .te-btn.te-water.active     { background: #062138; color: #5fc8f0; }
+  /* Liquids dropdown: the toggle tints to match the currently-selected liquid. */
+  .te-btn.te-liquid-toggle.active[data-liquid="water"] { background: #062138; color: #5fc8f0; }
+  .te-btn.te-liquid-toggle.active[data-liquid="sand"]  { background: #2a2410; color: #e0d28b; }
+  .te-btn.te-liquid-toggle.active[data-liquid="lava"]  { background: #2e0e06; color: #ff8a3a; }
+  .te-btn.te-liquid-btn[data-liquid="water"].active { background: #062138; color: #5fc8f0; }
+  .te-btn.te-liquid-btn[data-liquid="sand"].active  { background: #2a2410; color: #e0d28b; }
+  .te-btn.te-liquid-btn[data-liquid="lava"].active  { background: #2e0e06; color: #ff8a3a; }
+  /* Surfaces dropdown: toggle tints to match the active surface paint mode. */
+  .te-btn.te-surface-toggle.active[data-surface="grass"]    { background: #0e2a0a; color: #7ecf4a; }
+  .te-btn.te-surface-toggle.active[data-surface="ice"]      { background: #0a1c2e; color: #a8d8f0; }
+  .te-btn.te-surface-toggle.active[data-surface="repulsor"] { background: #001410; color: #00e4d0; }
+  .te-btn.te-surface-toggle.active[data-surface="fan"]      { background: #16082a; color: #c8a0ff; }
+  .te-btn.te-surface-toggle.active[data-surface="death"]    { background: #2a0808; color: #ff6a5a; }
+  .te-btn.te-surface-toggle.active[data-surface="flux"]     { background: #04222e; color: #7adfff; }
+  .te-btn.te-surface-toggle.active[data-surface="pulse"]    { background: #1a0a2e; color: #cfa0ff; }
+  .te-btn.te-surface-toggle.active[data-surface="surge"]    { background: #052420; color: #74f0c0; }
+  .te-btn.te-fan.active { background: #16082a; color: #c8a0ff; }
+  .te-btn.te-death.active { background: #2a0808; color: #ff6a5a; }
+  .te-btn.te-flux.active  { background: #04222e; color: #7adfff; }
+  .te-btn.te-pulse.active { background: #1a0a2e; color: #cfa0ff; }
+  .te-btn.te-surge.active  { background: #052420; color: #74f0c0; }
+  .te-btn.te-rubber.active { background: #0a2010; color: #50e060; }
+  .te-sep { width: 1px; height: 100%; background: #2a3a26; flex-shrink: 0; }
+  #te-obj-menu, #te-liquid-menu, #te-surface-menu {
+    display: none;
+    position: fixed;
+    bottom: 44px;
+    left: 0;
+    background: rgba(12,16,11,0.97);
+    border-top: 1px solid #2a3a26;
+    border-right: 1px solid #2a3a26;
+    padding: 8px 10px;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 520px;
+    z-index: 201;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  #te-obj-menu.visible, #te-liquid-menu.visible, #te-surface-menu.visible { display: flex; }
+  #te-status {
+    padding: 0 14px;
+    color: #2a3a26;
+    flex: 1;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── BALL STAT READOUT (pip rows) — shared by picker + mutator ── */
+  .stat-rows { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 2px; }
+  .stat-row {
+    display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: 8px;
+    font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: #1c2418;
+  }
+  .stat-name { opacity: 0.6; white-space: nowrap; }
+  .stat-pips { display: flex; align-items: center; gap: 2px; justify-content: center; }
+  .stat-pips .pip {
+    width: 7px; height: 7px; border-radius: 2px; flex-shrink: 0;
+    background: rgba(42,58,38,0.13); transition: background 0.12s;
+  }
+  .stat-pips .pip.more.on { background: #2f9e6a; }   /* higher than standard */
+  .stat-pips .pip.less.on { background: #d08a2a; }   /* lower than standard  */
+  .stat-pips .pip-mid {
+    width: 2px; height: 12px; border-radius: 1px; margin: 0 2px;
+    background: rgba(42,58,38,0.45); flex-shrink: 0;
+  }
+  .stat-val { text-align: right; font-weight: 700; font-size: 10px; opacity: 0.85; font-variant-numeric: tabular-nums; }
+  .stat-val.std { opacity: 0.35; font-weight: 400; }
+  .stat-val.unknown { color: #b8860b; opacity: 0.9; }
+  .ball-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .ball-badge {
+    font-size: 8px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 3px 7px; border-radius: 20px; color: #0c3878;
+    background: rgba(95,200,240,0.18); border: 1px solid rgba(12,56,120,0.3);
+  }
+
+  /* ── FULL-SCREEN MUTATOR (sci-fi gene-splicing lab) ── */
+  #mutator-screen {
+    display: none; position: fixed; inset: 0; z-index: 260;
+    align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 0%, #0e1f28 0%, #070d12 70%, #04080b 100%);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  #mutator-screen.visible { display: flex; }
+  .mut-frame {
+    position: relative; width: min(96vw, 1040px); height: min(94vh, 760px);
+    display: flex; flex-direction: column;
+    background: rgba(8, 16, 21, 0.92);
+    border: 1px solid rgba(90, 240, 215, 0.35);
+    box-shadow: 0 0 40px rgba(40, 200, 180, 0.12), inset 0 0 60px rgba(20, 60, 70, 0.25);
+    border-radius: 6px; overflow: hidden;
+  }
+  .mut-frame::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background: repeating-linear-gradient(0deg, rgba(90,240,215,0.025) 0 1px, transparent 1px 3px);
+  }
+  .mut-head {
+    display: flex; align-items: center; justify-content: space-between; position: relative; z-index: 2;
+    padding: 14px 18px; border-bottom: 1px solid rgba(90,240,215,0.22);
+    background: rgba(12, 28, 34, 0.6);
+  }
+  .mut-title { font-size: 14px; font-weight: 700; letter-spacing: 0.22em; color: #aef4e6; text-transform: uppercase; }
+  .mut-title .mut-sub { font-size: 9px; letter-spacing: 0.14em; color: rgba(120,200,190,0.5); margin-left: 8px; font-weight: 400; }
+  .mut-x {
+    background: none; border: 1px solid rgba(90,240,215,0.4); color: #aef4e6;
+    font-family: inherit; font-size: 10px; letter-spacing: 0.14em; padding: 6px 12px;
+    cursor: pointer; border-radius: 4px; transition: background 0.12s;
+  }
+  .mut-x:hover { background: rgba(90,240,215,0.16); }
+  .mut-body { flex: 1; display: flex; min-height: 0; position: relative; z-index: 2; }
+  .mut-stage {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; padding: 18px; min-width: 0;
+    border-right: 1px solid rgba(90,240,215,0.16);
+  }
+  .mut-cell-label { font-size: 9px; letter-spacing: 0.3em; color: rgba(120,200,190,0.55); text-transform: uppercase; }
+  #mut-chamber { width: min(48vh, 420px); height: min(48vh, 420px); max-width: 100%; cursor: crosshair; touch-action: none; }
+  .mut-stage-cap { font-size: 9px; letter-spacing: 0.1em; color: rgba(120,200,190,0.45); }
+  .mut-bigbtn {
+    margin-top: 4px; padding: 9px 18px; background: rgba(90,240,215,0.08);
+    border: 1px solid rgba(90,240,215,0.4); color: #aef4e6; font-family: inherit;
+    font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
+    border-radius: 4px; transition: background 0.12s;
+  }
+  .mut-bigbtn:hover { background: rgba(90,240,215,0.2); }
+  .mut-panel {
+    width: 400px; flex-shrink: 0; padding: 18px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 2px; color: #cfeee6;
+  }
+  .mut-id { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+  .mut-id-name { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; color: #eafdf7; text-transform: uppercase; }
+  .mut-id-gen { font-size: 9px; letter-spacing: 0.14em; color: rgba(120,200,190,0.6); text-transform: uppercase; }
+
+  .mut-prompt { font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(120,200,190,0.55); margin: 12px 0 8px; text-align: center; }
+  .mut-choices { display: flex; gap: 10px; margin-bottom: 6px; }
+  .mut-choice {
+    flex: 1; text-align: left; background: rgba(16, 36, 42, 0.7);
+    border: 1px solid rgba(90,240,215,0.3); border-radius: 5px; padding: 11px 12px;
+    cursor: pointer; font-family: inherit; color: #cfeee6;
+    transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
+  }
+  .mut-choice:hover { background: rgba(30, 60, 68, 0.9); border-color: rgba(90,240,215,0.7); box-shadow: 0 0 14px rgba(40,200,180,0.25); }
+  .mut-choice-name { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: #aef4e6; text-transform: uppercase; margin-bottom: 8px; }
+  .mut-choice-eff { font-size: 10px; letter-spacing: 0.04em; margin-bottom: 3px; display: flex; justify-content: space-between; gap: 6px; text-transform: uppercase; }
+  .mut-choice-eff .e-up { color: #4fe29a; font-weight: 700; }
+  .mut-choice-eff .e-down { color: #f0a64a; font-weight: 700; }
+  .mut-choice-unknown { font-size: 9px; font-style: italic; color: #d6b85a; margin-top: 7px; letter-spacing: 0.04em; }
+  .mut-cancel { display: block; width: 100%; margin-top: 4px; background: none; border: 1px solid rgba(120,200,190,0.25); color: rgba(120,200,190,0.7); font-family: inherit; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; padding: 6px; cursor: pointer; border-radius: 4px; }
+  .mut-cancel:hover { color: #cfeee6; border-color: rgba(120,200,190,0.5); }
+
+  .mut-btn {
+    display: block; width: 100%; padding: 11px; margin-bottom: 8px;
+    background: rgba(16, 36, 42, 0.7); border: 1px solid rgba(90,240,215,0.35);
+    color: #cfeee6; font-family: inherit; font-size: 11px; letter-spacing: 0.12em;
+    text-transform: uppercase; cursor: pointer; border-radius: 4px;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .mut-btn:hover { background: rgba(30, 60, 68, 0.9); border-color: rgba(90,240,215,0.7); }
+  .mut-btn.primary { background: rgba(90,240,215,0.14); border-color: rgba(90,240,215,0.6); color: #eafdf7; font-weight: 700; }
+  .mut-btn.primary:hover { background: rgba(90,240,215,0.26); }
+  .mut-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mut-row2 .mut-btn { margin-bottom: 0; }
+  .mut-divider { height: 1px; background: rgba(90,240,215,0.16); margin: 12px 0; }
+  .mut-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .mut-tab { flex: 1; padding: 8px; background: rgba(16,36,42,0.5); border: 1px solid rgba(90,240,215,0.2); color: rgba(120,200,190,0.6); font-family: inherit; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; border-radius: 4px; transition: background 0.12s, border-color 0.12s, color 0.12s; }
+  .mut-tab.active { background: rgba(90,240,215,0.18); border-color: rgba(90,240,215,0.7); color: #eafdf7; font-weight: 700; }
+  .mut-tab:hover:not(.active) { background: rgba(30,60,68,0.7); color: #cfeee6; }
+  .mut-sect { font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(120,200,190,0.5); margin: 6px 0 8px; }
+
+  .mut-app-row { display: flex; align-items: center; gap: 10px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #cfeee6; margin-bottom: 9px; }
+  .mut-app-row > label { width: 64px; color: rgba(120,200,190,0.6); flex-shrink: 0; }
+  .mut-pattern-cycle { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: space-between; }
+  .mut-pattern-name { font-weight: 700; letter-spacing: 0.1em; color: #aef4e6; }
+  .mut-swatches { display: flex; gap: 12px; flex: 1; }
+  .mut-swatch { display: flex; align-items: center; gap: 5px; font-size: 9px; color: rgba(120,200,190,0.7); }
+  .mut-swatch input[type=color] { width: 26px; height: 22px; padding: 0; border: 1px solid rgba(90,240,215,0.4); background: none; cursor: pointer; border-radius: 4px; }
+  .mut-mini-btn {
+    padding: 6px 11px; background: rgba(16,36,42,0.7); border: 1px solid rgba(90,240,215,0.35);
+    color: #cfeee6; font-family: inherit; font-size: 11px; cursor: pointer;
+    transition: background 0.12s; border-radius: 4px;
+  }
+  .mut-mini-btn:hover { background: rgba(30,60,68,0.9); }
+
+  /* Dark pip overrides inside the mutator panel */
+  #mutator-screen .stat-rows { gap: 4px; margin: 2px 0 4px; }
+  #mutator-screen .stat-row { color: #cfeee6; }
+  #mutator-screen .stat-name { color: rgba(170,230,220,0.7); opacity: 1; }
+  #mutator-screen .stat-pips .pip { background: rgba(120,200,190,0.14); }
+  #mutator-screen .stat-pips .pip.more.on { background: #4fe29a; }
+  #mutator-screen .stat-pips .pip.less.on { background: #f0a64a; }
+  #mutator-screen .stat-pips .pip-mid { background: rgba(170,230,220,0.4); }
+  #mutator-screen .stat-val { color: #eafdf7; }
+  #mutator-screen .stat-val.std { color: rgba(170,230,220,0.4); }
+  #mutator-screen .ball-badge { color: #aef4e6; background: rgba(90,240,215,0.14); border-color: rgba(90,240,215,0.4); }
+
+  @media (max-width: 760px) {
+    .mut-body { flex-direction: column; }
+    .mut-stage { border-right: none; border-bottom: 1px solid rgba(90,240,215,0.16); }
+    .mut-panel { width: 100%; }
+    #mut-chamber { width: min(40vh, 320px); height: min(40vh, 320px); }
+  }
+
+  /* ── TEST CHAMBER BAR (top, slim) ── */
+  #test-chamber-bar {
+    display: none; position: fixed; top: 0; left: 0; right: 0; height: 40px;
+    background: rgba(14,17,13,0.92); border-bottom: 1px solid #2a3a26;
+    align-items: center; gap: 14px; padding: 0 16px; z-index: 200;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px;
+    color: #8aab82; backdrop-filter: blur(4px);
+  }
+  body.testing #test-chamber-bar { display: flex; }
+  body.testing.menu-open #test-chamber-bar { display: none; } /* hidden under the mutator */
+  #test-chamber-bar .tc-label { letter-spacing: 0.1em; text-transform: uppercase; }
+  #test-chamber-bar .tc-label b { color: #c8e0c0; }
+  #test-chamber-bar .tc-hint { color: #4a6347; flex: 1; letter-spacing: 0.06em; }
+  .tc-btn {
+    padding: 6px 14px; background: none; border: 1px solid #2a3a26; color: #c8e0c0;
+    font-family: inherit; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+    cursor: pointer; transition: background 0.1s, color 0.1s; border-radius: 4px;
+  }
+  .tc-btn:hover { background: #1a221a; color: #fff; }
+  /* Test mode hides the gameplay HUD's money/round (they're meaningless here)
+     and drops the HUD below the chamber bar so they don't overlap. */
+  body.testing #game-hud { top: 52px; }
+  body.testing #game-hud .gh-row-divided,
+  body.testing #game-hud .gh-money-row { display: none; }
+</style>
+</head>
+<body>
+<!-- BOOT LOADER — visible immediately; hidden by game-boot.js once the menu is
+     ready, with a window-load fallback below in case boot throws. -->
+<div id="boot-loader">
+  <div class="boot-title">GOFL</div>
+  <div class="boot-spinner"></div>
+  <div class="boot-sub">loading…</div>
+</div>
+<script>
+  // Runs before the game scripts at the bottom of <body>. Guarantees the loader
+  // is dismissed once everything has loaded, even if boot hits an error.
+  window.addEventListener('load', function () {
+    var l = document.getElementById('boot-loader');
+    if (l) setTimeout(function () { l.classList.add('hidden'); }, 150);
+  });
+</script>
+<canvas id="c"></canvas>
+
+<!-- GAME HUD: shots / slams / flaps / round / money — top-left -->
+<div id="game-hud">
+  <div class="gh-row"><span class="gh-label">Shots</span><span class="gh-pips" id="gh-shots">●●●</span></div>
+  <div class="gh-row"><span class="gh-label">Slams</span><span class="gh-pips" id="gh-slams">—</span></div>
+  <div class="gh-row"><span class="gh-label">Flaps</span><span class="gh-pips" id="gh-flaps">—</span></div>
+  <div class="gh-row gh-row-divided"><span class="gh-label">Round</span><span class="gh-pips" id="gh-rounds">1</span></div>
+  <div class="gh-row gh-money-row"><span class="gh-gems" id="gh-gems">◆ 0</span><span class="gh-money" id="gh-money">$0</span></div>
+</div>
+
+<div id="tweaks">
+  <label>gravity   <input id="g" type="range" min="0.05" max="0.8" step="0.02" value="0.28"><span id="gv">0.28</span></label>
+  <label>bounce    <input id="b" type="range" min="0" max="0.9" step="0.05" value="0.45"><span id="bv">0.45</span></label>
+  <label>air drag  <input id="f" type="range" min="0.97" max="1" step="0.002" value="0.996"><span id="fv">0.996</span></label>
+  <label>ground drg<input id="gd" type="range" min="0.97" max="1" step="0.002" value="0.984"><span id="gdv">0.984</span></label>
+  <label>roll dec  <input id="rd" type="range" min="0.002" max="0.05" step="0.002" value="0.018"><span id="rdv">0.018</span></label>
+  <label>power     <input id="p" type="range" min="0.05" max="0.4" step="0.01" value="0.13"><span id="pv">0.13</span></label>
+  <label>flap str  <input id="fs" type="range" min="1" max="20" step="0.5" value="5"><span id="fsv">5.0</span></label>
+  <label>flap cd   <input id="fc" type="range" min="6" max="60" step="2" value="24"><span id="fcv">24</span></label>
+  <label>slam str  <input id="ss" type="range" min="1" max="30" step="0.5" value="12"><span id="ssv">12.0</span></label>
+  <label>slam cd   <input id="sc" type="range" min="6" max="120" step="2" value="48"><span id="scv">48</span></label>
+  <label>grass drg  <input id="grsd" type="range" min="0.8" max="1" step="0.002" value="0.945"><span id="grsdv">0.945</span></label>
+  <label>grass bnc  <input id="grsb" type="range" min="0" max="0.5" step="0.05" value="0.15"><span id="grsbv">0.15</span></label>
+  <label>ice drg    <input id="iced" type="range" min="0.98" max="1" step="0.001" value="0.995"><span id="icedv">0.995</span></label>
+  <label>ice bnc    <input id="iceb" type="range" min="0" max="0.8" step="0.05" value="0.5"><span id="icebv">0.5</span></label>
+  <button id="reset" style="margin-top:8px;width:100%;font-family:inherit;font-size:9px;letter-spacing:0.05em;text-transform:uppercase;padding:4px;background:rgba(28,36,24,0.1);border:1px solid rgba(28,36,24,0.3);color:var(--hud);cursor:pointer;">reset defaults</button>
+</div>
+
+<!-- GLIDER LIVE-TUNING PANEL — built by plane.js on first open (` key / editor btn) -->
+<div id="plane-tweaks"></div>
+
+<!-- START MENU — choose a course (shown on load + via editor bar's ↺ menu button) -->
+<div id="start-menu">
+  <div id="start-menu-backdrop"></div>
+  <div id="start-menu-card">
+    <div class="club-crest" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="46" height="46">
+        <circle cx="24" cy="24" r="22" fill="none" stroke="#2a3a26" stroke-width="1.5"/>
+        <circle cx="24" cy="24" r="18" fill="none" stroke="#2a3a26" stroke-width="0.7" opacity="0.5"/>
+        <path d="M15 34 L28 15" fill="none" stroke="#2a3a26" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M33 34 L20 15" fill="none" stroke="#2a3a26" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M28 15 q4.5 -1.5 4 3.5" fill="none" stroke="#2a3a26" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M20 15 q-4.5 -1.5 -4 3.5" fill="none" stroke="#2a3a26" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="24" cy="31" r="2.3" fill="#2a3a26"/>
+      </svg>
+    </div>
+    <div class="title">GOFL</div>
+    <div class="ledger-rule"></div>
+    <div class="subtitle">choose your gofl</div>
+    <div id="start-menu-buttons"></div>
+    <div class="fun-fact"><b>Gofl Fact</b><span id="start-fun-fact-text"></span></div>
+  </div>
+</div>
+
+<!-- HOLE COMPLETE / OUT OF SHOTS / SHOP OVERLAY -->
+<div id="hole-menu">
+  <div id="hole-menu-backdrop"></div>
+  <div id="hole-menu-card">
+    <div class="star-row" id="menu-star-row">⛳ ⛳ ⛳</div>
+    <div class="hole-label" id="menu-hole-label">Hole</div>
+    <div class="hole-num" id="menu-hole-num">1</div>
+    <div class="stroke-line" id="menu-stroke-line">3 strokes</div>
+    <div class="earnings" id="menu-earnings" style="display:none">earned <b id="menu-earnings-value">$1</b><div class="earnings-bonus" id="menu-earnings-bonus"></div></div>
+    <div class="gem-badge" id="menu-gem-badge" style="display:none">◆ +1 ruby · first sink</div>
+    <div class="divider"></div>
+    <button class="shop-info-btn" id="shop-info-btn" title="How do medals, achievements & perks work?">?</button>
+    <div class="shop">
+      <div class="shop-title">Gofl Shop</div>
+      <div class="shop-row">
+        <span class="shop-label">Shots</span>
+        <span class="shop-current" id="shop-shots-current">3</span>
+        <button class="shop-buy" data-item="shots" id="shop-shots-buy">$1</button>
+      </div>
+      <div class="shop-row">
+        <span class="shop-label">Slams</span>
+        <span class="shop-current" id="shop-slams-current">0</span>
+        <button class="shop-buy" data-item="slams" id="shop-slams-buy">$1</button>
+      </div>
+      <div class="shop-row shop-row-super" id="shop-superslam-row" style="display:none">
+        <span class="shop-label">Super Slam</span>
+        <span class="shop-current" id="shop-superslam-current">—</span>
+        <button class="shop-buy" data-item="superSlam" id="shop-superslam-buy">$15</button>
+      </div>
+      <div class="shop-row">
+        <span class="shop-label">Flaps</span>
+        <span class="shop-current" id="shop-flaps-current">0</span>
+        <button class="shop-buy" data-item="flaps" id="shop-flaps-buy">$1</button>
+      </div>
+      <div class="shop-row shop-row-super" id="shop-superflap-row" style="display:none">
+        <span class="shop-label">Super Flap</span>
+        <span class="shop-current" id="shop-superflap-current">—</span>
+        <button class="shop-buy" data-item="superFlap" id="shop-superflap-buy">$18</button>
+      </div>
+      <div class="shop-row" id="shop-drive-row" style="display:none">
+        <span class="shop-label">Drive</span>
+        <span class="shop-current" id="shop-drive-current">—</span>
+        <button class="shop-buy" data-item="drive" id="shop-drive-buy">$8</button>
+      </div>
+      <div class="shop-row shop-row-gem" id="shop-gem-row">
+        <span class="shop-label"><span id="shop-gem-label">Missile</span></span>
+        <span class="shop-current" id="shop-gem-current">0</span>
+        <button class="shop-buy" data-item="gem" id="shop-gem-buy">◆ 3</button>
+      </div>
+    </div>
+    <div class="shop-money" id="shop-money">Funds <b id="shop-money-value">$0</b><span class="shop-gems" id="shop-gems-value">◆ 0</span></div>
+    <button id="btn-restart">Tee off again</button>
+    <div class="fun-fact" id="menu-fun-fact"><b>Gofl Fact</b><span id="menu-fun-fact-text"></span></div>
+  </div>
+</div>
+
+<!-- META-PROGRESSION EXPLAINER — popped from the shop's "?" button -->
+<div id="meta-info">
+  <div id="meta-info-backdrop"></div>
+  <div id="meta-info-card">
+    <div class="meta-info-title">Beyond the Shop</div>
+    <p><b class="medal">★ Medals</b> are your keepsake currency — they outlast every run. The Gofl Shop here spends in-round <b>$</b>; medals are something else entirely.</p>
+    <p><b class="gem">◆ Rubies</b> drop the first time you sink each hole — right as its flag flips red to green. They reset when you start a new course, and they're the only thing the shop's <b>exotic</b> row accepts (once you have 3).</p>
+    <p><b>Achievements</b> are one-off feats (sink your first hole, ace a far cup…). Each pays out medals the first time you pull it off.</p>
+    <p>Finishing a whole course pays medals too — a handful the first time, a trickle ever after.</p>
+    <p><b>Perks</b> are permanent boons bought with medals from the main menu, then toggled on or off to taste.</p>
+    <p class="meta-info-foot">Find Profile &amp; Perks back on the course-select screen.</p>
+    <button id="meta-info-close">got it</button>
+  </div>
+</div>
+
+<!-- ACHIEVEMENT TOAST CONTAINER — toasts append here at runtime -->
+<div id="ach-toast-container"></div>
+
+<!-- MUTATOR TEST CHAMBER BAR — shown only while testing a ball (game.testMode) -->
+<div id="test-chamber-bar">
+  <span class="tc-label">⊕ Test Chamber — <b id="tc-ball-name">Custom GOFL Ball</b></span>
+  <span class="tc-hint">drag to shoot · Z slam · X flap · all abilities free</span>
+  <button class="tc-btn" id="tc-exit">⤶ back to Mutator</button>
+</div>
+
+<!-- FULL-SCREEN GOFL BALL MUTATOR (sci-fi gene-splicing lab) -->
+<div id="mutator-screen">
+  <div class="mut-frame">
+    <div class="mut-head">
+      <div class="mut-title">GOFL BALL MUTATOR <span class="mut-sub">// containment &amp; gene-splicing lab</span></div>
+      <button id="mut-close" class="mut-x">✕ EXIT</button>
+    </div>
+    <div class="mut-body">
+      <div class="mut-stage">
+        <div class="mut-cell-label">CONTAINMENT CELL</div>
+        <canvas id="mut-chamber"></canvas>
+        <div class="mut-stage-cap">drag · Z slam · X flap · dbl-click recenter</div>
+        <button id="mut-full-chamber" class="mut-bigbtn">⊕ Open Full Test Chamber →</button>
+      </div>
+      <div class="mut-panel" id="mut-panel"><!-- built by showMutator() --></div>
+    </div>
+  </div>
+</div>
+
+<!-- OBJECT PICKER MENU (above editor bar) -->
+<div id="te-obj-menu"></div>
+
+<!-- SURFACE PAINT MENU (above editor bar) -->
+<div id="te-surface-menu">
+  <button class="te-btn te-surface-btn te-grass" id="te-paint-grass" data-surface="grass">▒ grass</button>
+  <button class="te-btn te-surface-btn te-ice" id="te-paint-ice" data-surface="ice">❄ ice</button>
+  <button class="te-btn te-surface-btn te-repulsor" id="te-paint-repulsor" data-surface="repulsor">⚡ repulsor</button>
+  <button class="te-btn te-surface-btn te-fan" id="te-paint-fan" data-surface="fan">≋ fan</button>
+  <button class="te-btn te-surface-btn te-death" id="te-paint-death" data-surface="death">☠ death</button>
+  <button class="te-btn te-surface-btn te-rubber" id="te-paint-rubber" data-surface="rubber">◉ rubber</button>
+  <button class="te-btn te-surface-btn te-flux" id="te-paint-flux" data-surface="flux">∿ flux</button>
+  <button class="te-btn te-surface-btn te-pulse" id="te-paint-pulse" data-surface="pulse">⌇ pulse</button>
+  <button class="te-btn te-surface-btn te-surge" id="te-paint-surge" data-surface="surge">〜 surge</button>
+</div>
+
+<!-- LIQUID PICKER MENU (above editor bar) -->
+<div id="te-liquid-menu">
+  <button class="te-btn te-liquid-btn" data-liquid="water">≈ water</button>
+  <button class="te-btn te-liquid-btn" data-liquid="sand">▒ sand</button>
+  <button class="te-btn te-liquid-btn" data-liquid="lava">🌋 lava</button>
+  <button class="te-btn te-liquid-btn" data-liquid="void">⬣ void</button>
+</div>
+
+<!-- TERRAIN EDITOR BAR -->
+<div id="terrain-editor-bar">
+  <div class="te-label"><b>T</b> terrain editor</div>
+  <button class="te-btn" id="te-undo">↩ undo</button>
+  <button class="te-btn te-export" id="te-export-level">⎘ level</button>
+  <button class="te-btn te-export" id="te-export-params">⎘ params</button>
+  <button class="te-btn te-close" id="te-reset">↺ reset</button>
+  <div class="te-sep"></div>
+  <button class="te-btn te-mode-default" id="te-mode-default">◻ drag</button>
+  <button class="te-btn" id="te-add-hole">⛳ hole</button>
+  <button class="te-btn" id="te-add-vtx">⊕ vertex</button>
+  <button class="te-btn" id="te-add-island">⬡ island</button>
+  <button class="te-btn" id="te-recolor">🎨 recolour</button>
+  <input type="color" id="te-recolor-color" class="te-color" value="#e6394a" title="recolour colour — click an island or box/circle to paint it">
+  <button class="te-btn te-surface-toggle" id="te-surface-toggle">▒ surfaces ▾</button>
+  <button class="te-btn te-liquid-toggle" id="te-liquid-toggle">≈ liquids ▾</button>
+  <button class="te-btn" id="te-obj-toggle">⊕ objects ▾</button>
+  <button class="te-btn" id="te-shop">🛒 shop</button>
+  <div class="te-sep"></div>
+  <button class="te-btn te-infinite" id="te-infinite">∞ infinite</button>
+  <span id="te-status">drag vertices · shift+click to add hole · right-click hole to delete</span>
+  <button class="te-btn te-close" id="te-close">✕ exit</button>
+</div>
+
+<script src="params.js"></script>
+<script src="objects.js"></script>
+<script src="levels.js"></script>
+<script src="save.js"></script>
+<script src="balls.js"></script>
+<script src="sfx.js"></script>
+<script src="achievements.js"></script>
+<script src="shop.js"></script>
+<script src="game-setup.js"></script>
+<script src="game-physics.js"></script>
+<script src="game-ui.js"></script>
+<script src="game-render.js"></script>
+<script src="game-objects.js"></script>
+<script src="game-editor.js"></script>
+<script src="missile.js"></script>
+<script src="asteroids.js"></script>
+<script src="wind.js"></script>
+<script src="plane.js"></script>
+<script src="enemies.js"></script>
+<script src="turret.js"></script>
+<script src="slowzone.js"></script>
+<script src="neoconcrete.js"></script>
+<script src="cartography.js"></script>
+<script src="spire.js"></script>
+<script src="glass.js"></script>
+<script src="clouds.js"></script>
+<script src="game-boot.js"></script>
+</body>
+</html>

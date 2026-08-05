@@ -1,0 +1,3 @@
+// Physics defaults. To update: open the game, press T, tweak the sliders,
+// click "⎘ params" in the editor bar, paste the output here.
+const PARAM_DEFAULTS = {"gravity":0.35,"bounce":0.45,"airDrag":0.994,"groundDrag":0.978,"rollDec":0.018,"power":0.13,"maxDragDist":200,"restSpeed":0.15,"stopFloor":0.5,"slamStrength":25.5,"flapStrength":7.5,"slamMinHeight":20,"flapCooldown":24,"slamCooldown":52,"grassDrag":0.88,"grassBounce":0.25,"iceDrag":0.998,"iceBounce":0.5,"repulsorLift":0.55,"ceilingY":-200,"ceilingPull":0.0032};

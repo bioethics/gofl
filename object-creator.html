@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Golf Object Creator</title>
+<style>
+  :root {
+    --bg:      #0d120b;
+    --panel:   #f0e8d2;
+    --panel2:  #e8dfc6;
+    --ink:     #1c2418;
+    --muted:   rgba(28,36,24,0.48);
+    --line:    rgba(28,36,24,0.16);
+    --line2:   rgba(28,36,24,0.08);
+    --green:   #2a3a26;
+    --green2:  #4a6347;
+    --green3:  #3d5439;
+    --danger:  #a33a28;
+    --gold:    #c8841c;
+    --shadow:  rgba(0,0,0,0.10);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: ui-monospace, "SF Mono", Menlo, "Cascadia Code", monospace;
+    overflow: hidden;
+  }
+
+  body {
+    display: grid;
+    grid-template-columns: 264px 1fr 348px;
+    grid-template-rows: 46px 1fr;
+    gap: 1px;
+    background: #080e07;
+  }
+
+  /* ── Header ───────────────────────────────────── */
+
+  header {
+    grid-column: 1 / 4;
+    background: #0e150c;
+    color: #9abf8c;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    border-bottom: 1px solid #1e2c1a;
+    gap: 12px;
+  }
+
+  header h1 {
+    font-size: 11px;
+    letter-spacing: 0.20em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: #b8d4a8;
+    white-space: nowrap;
+  }
+
+  header .hint {
+    font-size: 10px;
+    color: #486040;
+    letter-spacing: 0.07em;
+  }
+
+  header .kbd-hint {
+    font-size: 9px;
+    color: #486040;
+    white-space: nowrap;
+  }
+
+  header .kbd-hint kbd {
+    background: #1e2c1a;
+    border: 1px solid #2e4228;
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-family: inherit;
+    color: #7aaa6a;
+  }
+
+  /* ── Panels ───────────────────────────────────── */
+
+  aside, main, section {
+    background: var(--panel);
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  aside   { padding: 14px 12px; }
+  main    { padding: 14px 18px; }
+  section { padding: 14px 16px; }
+
+  /* ── Section labels ───────────────────────────── */
+
+  .slabel {
+    font-size: 9px;
+    letter-spacing: 0.20em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+    user-select: none;
+  }
+
+  /* ── Cards ────────────────────────────────────── */
+
+  .card {
+    background: rgba(255,255,255,0.32);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 11px 13px;
+    margin-bottom: 8px;
+    box-shadow: 0 1px 3px var(--shadow);
+  }
+
+  .card > .slabel { margin-bottom: 9px; }
+
+  /* ── Object list ──────────────────────────────── */
+
+  .obj-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 10px;
+  }
+
+  .obj-btn {
+    width: 100%;
+    border: 1px solid transparent;
+    background: rgba(255,255,255,0.28);
+    color: var(--ink);
+    font-family: inherit;
+    text-align: left;
+    padding: 7px 9px;
+    cursor: pointer;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.10s, border-color 0.10s;
+  }
+
+  .obj-btn:hover {
+    background: rgba(42,58,38,0.09);
+    border-color: var(--line);
+  }
+
+  .obj-btn.active {
+    background: var(--green);
+    color: #cce4c0;
+    border-color: var(--green);
+  }
+
+  .obj-btn .dot {
+    width: 11px; height: 11px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    border: 1px solid rgba(0,0,0,0.22);
+  }
+
+  .obj-btn.active .dot { border-color: rgba(255,255,255,0.20); }
+
+  .obj-btn .obj-info { flex: 1; min-width: 0; }
+
+  .obj-btn .obj-id {
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .obj-btn .obj-meta {
+    font-size: 9px;
+    opacity: 0.55;
+    margin-top: 1px;
+    white-space: nowrap;
+  }
+
+  .obj-btn .badge {
+    font-size: 9px;
+    padding: 1px 6px;
+    border-radius: 10px;
+    background: rgba(0,0,0,0.10);
+    flex-shrink: 0;
+    letter-spacing: 0.04em;
+  }
+
+  .obj-btn.active .badge { background: rgba(0,0,0,0.22); color: #9abf8c; }
+
+  /* ── Divider ──────────────────────────────────── */
+
+  .divider {
+    height: 1px;
+    background: var(--line);
+    margin: 10px 0;
+  }
+
+  /* ── New button ───────────────────────────────── */
+
+  #new-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px;
+    background: transparent;
+    border: 1px dashed rgba(42,58,38,0.28);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.12s;
+  }
+
+  #new-btn:hover {
+    background: var(--green);
+    color: #cce4c0;
+    border-color: var(--green);
+    border-style: solid;
+  }
+
+  .mini {
+    font-size: 9px;
+    line-height: 1.7;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+
+  /* ── Type tabs ────────────────────────────────── */
+
+  .type-tabs {
+    display: flex;
+    gap: 4px;
+    margin-top: 9px;
+  }
+
+  .type-tab {
+    flex: 1;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.30);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 6px 4px;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.10s;
+  }
+
+  .type-tab:hover { background: rgba(42,58,38,0.08); color: var(--ink); }
+
+  .type-tab.active {
+    background: var(--green);
+    color: #cce4c0;
+    border-color: var(--green);
+  }
+
+  /* ── Form fields ──────────────────────────────── */
+
+  .field-row {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    align-items: center;
+    gap: 6px 10px;
+    margin-bottom: 7px;
+  }
+
+  .field-row:last-child { margin-bottom: 0; }
+
+  label {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  input[type="text"],
+  input[type="number"] {
+    width: 100%;
+    font-family: inherit;
+    font-size: 12px;
+    padding: 5px 7px;
+    background: rgba(255,255,255,0.52);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    outline: none;
+    border-radius: 3px;
+    transition: border-color 0.10s, box-shadow 0.10s;
+  }
+
+  input[type="text"]:focus,
+  input[type="number"]:focus {
+    border-color: var(--green2);
+    box-shadow: 0 0 0 2px rgba(74,99,71,0.14);
+  }
+
+  /* ── Slider rows ──────────────────────────────── */
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .slider-row input[type="range"] {
+    flex: 1;
+    height: 4px;
+    appearance: none;
+    -webkit-appearance: none;
+    background: rgba(28,36,24,0.18);
+    border-radius: 4px;
+    outline: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .slider-row input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--green2);
+    cursor: pointer;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.22);
+  }
+
+  .slider-row input[type="number"] {
+    width: 68px;
+    flex-shrink: 0;
+    text-align: right;
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+
+  /* ── Preset chips ─────────────────────────────── */
+
+  .preset-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+
+  .preset-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.38);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    cursor: pointer;
+    border-radius: 20px;
+    transition: all 0.10s;
+  }
+
+  .preset-btn:hover {
+    background: var(--green);
+    color: #cce4c0;
+    border-color: var(--green);
+  }
+
+  .preset-btn .pdot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(0,0,0,0.18);
+  }
+
+  /* ── Color pickers ────────────────────────────── */
+
+  .color-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .color-row input[type="color"] {
+    width: 34px;
+    height: 28px;
+    padding: 1px 2px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    cursor: pointer;
+    background: rgba(255,255,255,0.50);
+    flex-shrink: 0;
+  }
+
+  .swatches {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .swatch {
+    width: 17px; height: 17px;
+    border-radius: 3px;
+    border: 1px solid rgba(0,0,0,0.18);
+    cursor: pointer;
+    transition: transform 0.10s;
+    flex-shrink: 0;
+  }
+
+  .swatch:hover { transform: scale(1.25); z-index: 1; position: relative; }
+
+  /* ── Poly editor ──────────────────────────────── */
+
+  .poly-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #poly-canvas {
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: #ccc4a8;
+    cursor: crosshair;
+    display: block;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.10);
+  }
+
+  .poly-shapes {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .shape-btn {
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.38);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 9px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    padding: 4px 8px;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.10s;
+  }
+
+  .shape-btn:hover {
+    background: var(--green3);
+    color: #cce4c0;
+    border-color: var(--green3);
+  }
+
+  .shape-btn.danger-shape {
+    color: var(--danger);
+    border-color: rgba(163,58,40,0.30);
+  }
+
+  .shape-btn.danger-shape:hover {
+    background: var(--danger);
+    color: #f0e8d2;
+    border-color: var(--danger);
+  }
+
+  .poly-hint {
+    font-size: 9px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  /* ── Buttons ──────────────────────────────────── */
+
+  .action-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+
+  .btn {
+    font-family: inherit;
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 7px 13px;
+    border: none;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: background 0.10s;
+  }
+
+  .btn-primary  { background: var(--green); color: #cce4c0; }
+  .btn-primary:hover  { background: #1c2418; }
+
+  .btn-secondary { background: rgba(28,36,24,0.10); color: var(--ink); border: 1px solid var(--line); }
+  .btn-secondary:hover { background: rgba(28,36,24,0.18); }
+
+  .btn-gold  { background: var(--gold); color: #201408; }
+  .btn-gold:hover  { background: #a86c10; }
+
+  .btn-danger { background: var(--danger); color: #f0e8d2; }
+  .btn-danger:hover { background: #762518; }
+
+  .btn:disabled { opacity: 0.36; cursor: default; pointer-events: none; }
+
+  /* ── Status ───────────────────────────────────── */
+
+  .status {
+    min-height: 15px;
+    font-size: 9px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: var(--green2);
+    margin-top: 7px;
+  }
+
+  .status.error { color: var(--danger); }
+
+  /* ── Right panel ──────────────────────────────── */
+
+  #preview-wrap {
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: #c8c0a4;
+    overflow: hidden;
+    margin-bottom: 10px;
+    height: 190px;
+    box-shadow: inset 0 1px 4px rgba(0,0,0,0.12);
+  }
+
+  #preview { width: 100%; height: 100%; display: block; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 10px;
+    font-size: 10px;
+    line-height: 1.9;
+    margin-bottom: 12px;
+  }
+
+  .stats-grid .sk { color: var(--muted); }
+  .stats-grid .sv { font-weight: 700; }
+
+  textarea {
+    width: 100%;
+    height: 210px;
+    resize: vertical;
+    font-family: inherit;
+    font-size: 10px;
+    line-height: 1.55;
+    padding: 8px;
+    background: rgba(255,255,255,0.38);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    outline: none;
+    border-radius: 3px;
+    transition: border-color 0.10s;
+  }
+
+  textarea:focus { border-color: var(--green2); }
+
+  @media (max-width: 920px) {
+    body {
+      grid-template-columns: 230px 1fr;
+      grid-template-rows: 46px 1fr auto;
+    }
+    header  { grid-column: 1 / 3; }
+    section { grid-column: 1 / 3; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⛳ Golf Object Creator</h1>
+  <div class="hint">loads objects.js · exports replacement objects.js</div>
+  <div class="kbd-hint"><kbd>Ctrl S</kbd> save &nbsp; <kbd>Ctrl D</kbd> duplicate</div>
+</header>
+
+<!-- ── Left: object library ─────────────────────── -->
+<aside>
+  <div class="slabel">Object Library</div>
+  <div id="object-list" class="obj-list"></div>
+  <button id="new-btn">＋ New Object</button>
+  <div class="mini">
+    Defines reusable object types.<br>
+    Placed instances are preserved on export.
+  </div>
+</aside>
+
+<!-- ── Centre: definition form ──────────────────── -->
+<main>
+
+  <!-- Identity -->
+  <div class="card">
+    <div class="slabel">Identity</div>
+    <div class="field-row">
+      <label for="fid">ID</label>
+      <input id="fid" type="text" placeholder="my-object" spellcheck="false" autocomplete="off">
+    </div>
+    <div style="margin-top:2px;">
+      <div class="slabel" style="margin-bottom:5px;">Type</div>
+      <div class="type-tabs">
+        <button class="type-tab active" data-type="box">Box</button>
+        <button class="type-tab"        data-type="circle">Circle</button>
+        <button class="type-tab"        data-type="poly">Poly</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shape -->
+  <div class="card">
+    <div class="slabel">Shape</div>
+
+    <div id="shape-box">
+      <div class="field-row">
+        <label for="fw">Width</label>
+        <input id="fw" type="number" min="1" step="1" value="80">
+      </div>
+      <div class="field-row" style="margin-bottom:0">
+        <label for="fh">Height</label>
+        <input id="fh" type="number" min="1" step="1" value="20">
+      </div>
+    </div>
+
+    <div id="shape-circle" style="display:none">
+      <div class="field-row" style="margin-bottom:0">
+        <label for="fr">Radius</label>
+        <input id="fr" type="number" min="1" step="1" value="20">
+      </div>
+    </div>
+
+    <div id="shape-poly" style="display:none">
+      <div class="poly-wrap">
+        <canvas id="poly-canvas" width="218" height="218"></canvas>
+        <div class="poly-shapes">
+          <button class="shape-btn" data-shape="tri">△ Triangle</button>
+          <button class="shape-btn" data-shape="diamond">◇ Diamond</button>
+          <button class="shape-btn" data-shape="penta">⬠ Pentagon</button>
+          <button class="shape-btn" data-shape="hex">⬡ Hexagon</button>
+          <button class="shape-btn" data-shape="ramp">⊿ Ramp</button>
+          <button class="shape-btn danger-shape" data-shape="clear">✕ Clear</button>
+        </div>
+        <div class="poly-hint">
+          Click to add · Drag to move · Right-click to delete<br>
+          Points connect in order — place them around the shape<br>
+          <span id="poly-count" style="color:var(--green2);">0 points</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Material -->
+  <div class="card">
+    <div class="slabel">Material</div>
+    <div class="preset-grid" id="preset-grid"></div>
+
+    <div class="field-row">
+      <label for="fbounce">Bounce</label>
+      <div class="slider-row">
+        <input id="fbounce-sl" type="range" min="0" max="2.5" step="0.05" value="0.55">
+        <input id="fbounce"    type="number" min="0" max="5"   step="0.05" value="0.55">
+      </div>
+    </div>
+    <div class="field-row" style="margin-bottom:0">
+      <label for="fdrag">Drag</label>
+      <div class="slider-row">
+        <input id="fdrag-sl" type="range" min="0.50" max="1" step="0.005" value="0.97">
+        <input id="fdrag"    type="number" min="0"   max="1" step="0.005" value="0.97">
+      </div>
+    </div>
+  </div>
+
+  <!-- Appearance -->
+  <div class="card">
+    <div class="slabel">Appearance</div>
+    <div class="field-row">
+      <label>Fill</label>
+      <div class="color-row">
+        <input id="fcolor"  type="color" value="#7a5530">
+        <div class="swatches" id="fill-swatches"></div>
+      </div>
+    </div>
+    <div class="field-row" style="margin-bottom:0">
+      <label>Stroke</label>
+      <div class="color-row">
+        <input id="fstroke" type="color" value="#3a2210">
+        <div class="swatches" id="stroke-swatches"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mechanics -->
+  <div class="card">
+    <div class="slabel">Mechanics</div>
+    <div class="field-row">
+      <label for="fmagstr">Magnetic</label>
+      <div class="slider-row">
+        <input id="fmagstr-sl" type="range" min="-5" max="5" step="0.1" value="0">
+        <input id="fmagstr"    type="number" min="-5" max="5" step="0.1" value="0">
+      </div>
+    </div>
+    <div class="field-row" id="magradius-row" style="margin-bottom:0; display:none">
+      <label for="fmagrad">Field radius</label>
+      <div class="slider-row">
+        <input id="fmagrad-sl" type="range" min="20" max="600" step="10" value="150">
+        <input id="fmagrad"    type="number" min="20" max="999" step="10" value="150">
+      </div>
+    </div>
+    <div id="mag-hint" style="display:none; margin-top:8px; font-size:9px; color:var(--muted); line-height:1.6;">
+      <span id="mag-hint-text"></span>
+    </div>
+    <div class="divider" style="margin:10px 0 8px"></div>
+    <div class="field-row" style="margin-bottom:0">
+      <label for="frotspeed">Rotation</label>
+      <div class="slider-row">
+        <input id="frotspeed-sl" type="range" min="-0.08" max="0.08" step="0.002" value="0">
+        <input id="frotspeed"    type="number" min="-0.5"  max="0.5"  step="0.002" value="0">
+      </div>
+    </div>
+    <div style="margin-top:5px; font-size:9px; color:var(--muted);">rad/tick &nbsp;·&nbsp; 0 = still &nbsp;·&nbsp; ±0.05 ≈ 1 rev / 2 s</div>
+
+    <div class="divider" style="margin:10px 0 8px"></div>
+    <div class="field-row">
+      <label for="fmovespd">Movement</label>
+      <div class="slider-row">
+        <input id="fmovespd-sl" type="range" min="0" max="6" step="0.1" value="0">
+        <input id="fmovespd"    type="number" min="0" max="20" step="0.1" value="0">
+      </div>
+    </div>
+    <div class="field-row" id="moveangle-row" style="margin-bottom:0; display:none">
+      <label for="fmoveang">Direction</label>
+      <div class="slider-row">
+        <input id="fmoveang-sl" type="range" min="0" max="359" step="1" value="0">
+        <input id="fmoveang"    type="number" min="0" max="359" step="1" value="0">
+      </div>
+    </div>
+    <div class="field-row" id="movedist-row" style="margin-bottom:0; display:none">
+      <label for="fmovedist">Distance</label>
+      <div class="slider-row">
+        <input id="fmovedist-sl" type="range" min="0" max="400" step="5" value="0">
+        <input id="fmovedist"    type="number" min="0" max="9999" step="5" value="0">
+      </div>
+    </div>
+    <div id="move-hint" style="display:none; margin-top:8px; font-size:9px; color:var(--muted); line-height:1.6;">
+      <span id="move-hint-text"></span>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="action-row">
+    <button id="save-btn"      class="btn btn-primary">Save / Update</button>
+    <button id="duplicate-btn" class="btn btn-secondary">Duplicate</button>
+    <button id="delete-btn"    class="btn btn-danger">Delete</button>
+  </div>
+  <div id="form-status" class="status"></div>
+
+</main>
+
+<!-- ── Right: preview + export ──────────────────── -->
+<section>
+  <div class="slabel">Preview</div>
+  <div id="preview-wrap">
+    <canvas id="preview" width="390" height="190"></canvas>
+  </div>
+
+  <div id="stats" class="stats-grid"></div>
+
+  <div class="slabel">Export</div>
+  <div class="action-row" style="margin-top:0; margin-bottom:8px;">
+    <button id="copy-btn"     class="btn btn-gold">Copy objects.js</button>
+    <button id="download-btn" class="btn btn-secondary">Download</button>
+  </div>
+  <textarea id="output" spellcheck="false"></textarea>
+  <div id="export-status" class="status"></div>
+</section>
+
+<script src="objects.js"></script>
+<script>
+(() => {
+'use strict';
+
+// ── Data ──────────────────────────────────────────────────────────────────────
+
+let defs   = [];
+let placed = [];
+let selectedId = null; // id of the def currently open in the form
+
+const $ = id => document.getElementById(id);
+
+// ── Material presets ──────────────────────────────────────────────────────────
+
+const PRESETS = [
+  { name: 'Wood',     bounce: 0.55, drag: 0.970, color: '#7a5530', stroke: '#3a2210' },
+  { name: 'Sand',     bounce: 0.30, drag: 0.700, color: '#d8cc80', stroke: '#b09840' },
+  { name: 'Ice',      bounce: 0.62, drag: 0.995, color: '#b8dcf4', stroke: '#5890c8' },
+  { name: 'Rubber',   bounce: 1.20, drag: 0.940, color: '#2c2424', stroke: '#140c0c' },
+  { name: 'Bumper',   bounce: 1.50, drag: 1.000, color: '#c84830', stroke: '#7a1a10' },
+  { name: 'Concrete', bounce: 0.35, drag: 0.960, color: '#b4b1ad', stroke: '#7a7876' },
+  { name: 'Metal',    bounce: 0.48, drag: 0.985, color: '#8898a8', stroke: '#506070' },
+];
+
+// ── Poly editor ───────────────────────────────────────────────────────────────
+
+const PC  = 109; // canvas centre (canvas is 218×218)
+const PR  = 95;  // max vertex radius from centre
+
+let polyPoints  = []; // user-placed points [[x,y], …] relative to centre
+let polyDragIdx = -1;
+let polyHoverIdx = -1;
+
+const SHAPE_PRESETS = {
+  tri:    regularPoly(3, 72),
+  diamond: [[0,-68],[62,0],[0,68],[-62,0]],
+  penta:  regularPoly(5, 68),
+  hex:    regularPoly(6, 62),
+  ramp:   [[-72, 52],[72, 52],[72,-52]],
+};
+
+function regularPoly(n, r) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI/2 + (i/n)*Math.PI*2;
+    pts.push([Math.round(r*Math.cos(a)), Math.round(r*Math.sin(a))]);
+  }
+  return pts;
+}
+
+function getPolyVerts() {
+  return polyPoints.map(p => [...p]);
+}
+
+// ── Bootstrap ─────────────────────────────────────────────────────────────────
+
+function loadInitialData() {
+  try {
+    if (typeof OBJECT_DEFS !== 'undefined' && Array.isArray(OBJECT_DEFS))
+      defs = JSON.parse(JSON.stringify(OBJECT_DEFS));
+  } catch(e) { defs = []; }
+
+  try {
+    if (typeof PLACED_OBJECTS !== 'undefined' && Array.isArray(PLACED_OBJECTS))
+      placed = JSON.parse(JSON.stringify(PLACED_OBJECTS));
+  } catch(e) { placed = []; }
+
+  if (!defs.length) {
+    defs = [
+      { id:'box-s',  type:'box',    w:60,  h:16, bounce:0.55, drag:0.97, color:'#7a5530', stroke:'#3a2210' },
+      { id:'box-l',  type:'box',    w:120, h:16, bounce:0.55, drag:0.97, color:'#7a5530', stroke:'#3a2210' },
+      { id:'wall',   type:'box',    w:14,  h:80, bounce:0.55, drag:0.97, color:'#7a5530', stroke:'#3a2210' },
+      { id:'bumper', type:'circle', r:18,        bounce:1.5,  drag:1.0,  color:'#c84830', stroke:'#7a1a10' },
+    ];
+  }
+}
+
+function usageCount(id) { return placed.filter(o=>o.defId===id).length; }
+
+// ── Status messages ───────────────────────────────────────────────────────────
+
+function setStatus(elId, msg, isError=false, duration=2500) {
+  const el=$(elId);
+  el.textContent=msg;
+  el.classList.toggle('error', isError);
+  if (duration) setTimeout(()=>{ if(el.textContent===msg){el.textContent='';el.classList.remove('error');} }, duration);
+}
+
+// ── Type tabs ─────────────────────────────────────────────────────────────────
+
+function currentType() {
+  return document.querySelector('.type-tab.active')?.dataset.type ?? 'box';
+}
+
+function setType(type) {
+  document.querySelectorAll('.type-tab').forEach(b => b.classList.toggle('active', b.dataset.type===type));
+  $('shape-box').style.display    = type==='box'    ? '' : 'none';
+  $('shape-circle').style.display = type==='circle' ? '' : 'none';
+  $('shape-poly').style.display   = type==='poly'   ? '' : 'none';
+  if (type==='poly') drawPolyCanvas();
+  renderPreview();
+  updateOutput();
+}
+
+// ── Physics sliders sync ──────────────────────────────────────────────────────
+
+function setPhysics(bounce, drag) {
+  $('fbounce').value    = bounce;
+  $('fbounce-sl').value = bounce;
+  $('fdrag').value      = drag;
+  $('fdrag-sl').value   = drag;
+}
+
+// ── Form read / load ──────────────────────────────────────────────────────────
+
+function readForm() {
+  const id = $('fid').value.trim();
+  if (!id) throw new Error('Object needs an ID.');
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error('ID: letters, numbers, hyphens, underscores only.');
+
+  const type = currentType();
+  const def  = {
+    id, type,
+    bounce: parseFloat($('fbounce').value),
+    drag:   parseFloat($('fdrag').value),
+    color:  $('fcolor').value,
+    stroke: $('fstroke').value,
+  };
+
+  if (!isFinite(def.bounce)) def.bounce = 0.55;
+  if (!isFinite(def.drag))   def.drag   = 0.97;
+
+  const ms = parseFloat($('fmagstr').value) || 0;
+  if (ms !== 0) {
+    def.magStrength = ms;
+    def.magRadius   = parseFloat($('fmagrad').value) || 150;
+  }
+
+  const rs = parseFloat($('frotspeed').value) || 0;
+  if (rs !== 0) def.rotSpeed = rs;
+
+  const mvSpd = parseFloat($('fmovespd').value) || 0;
+  if (mvSpd > 0) {
+    def.moveSpeed = mvSpd;
+    def.moveAngle = parseFloat($('fmoveang').value)  || 0;
+    def.moveDist  = parseFloat($('fmovedist').value) || 100;
+  }
+
+  if (type==='box') {
+    def.w = parseFloat($('fw').value);
+    def.h = parseFloat($('fh').value);
+    if (!(def.w>0)) throw new Error('Width must be positive.');
+    if (!(def.h>0)) throw new Error('Height must be positive.');
+  } else if (type==='circle') {
+    def.r = parseFloat($('fr').value);
+    if (!(def.r>0)) throw new Error('Radius must be positive.');
+  } else if (type==='poly') {
+    const verts = getPolyVerts();
+    if (verts.length < 3) throw new Error('Poly needs at least 3 points.');
+    def.verts = verts;
+  }
+
+  return def;
+}
+
+function setMagnetic(strength, radius) {
+  $('fmagstr').value    = strength;
+  $('fmagstr-sl').value = strength;
+  $('fmagrad').value    = radius;
+  $('fmagrad-sl').value = radius;
+  syncMagRow();
+}
+
+function syncMagRow() {
+  const ms = parseFloat($('fmagstr').value) || 0;
+  const on = ms !== 0;
+  $('magradius-row').style.display = on ? '' : 'none';
+  $('mag-hint').style.display      = on ? '' : 'none';
+  if (on) {
+    const attract = ms > 0;
+    $('mag-hint-text').textContent =
+      attract ? `Attracts ball within field radius (strength ${ms.toFixed(1)})`
+              : `Repels ball within field radius (strength ${Math.abs(ms).toFixed(1)})`;
+  }
+}
+
+function setMovement(spd, ang, dist) {
+  $('fmovespd').value     = spd;
+  $('fmovespd-sl').value  = spd;
+  $('fmoveang').value     = ang;
+  $('fmoveang-sl').value  = ang;
+  $('fmovedist').value    = dist;
+  $('fmovedist-sl').value = dist;
+  syncMoveRow();
+}
+
+function syncMoveRow() {
+  const spd  = parseFloat($('fmovespd').value)  || 0;
+  const on   = spd > 0;
+  $('moveangle-row').style.display = on ? '' : 'none';
+  $('movedist-row').style.display  = on ? '' : 'none';
+  $('move-hint').style.display     = on ? '' : 'none';
+  if (on) {
+    const ang  = parseFloat($('fmoveang').value)  || 0;
+    const dist = parseFloat($('fmovedist').value) || 0;
+    const compass = ang >= 337.5 || ang < 22.5  ? '→ right'
+                  : ang < 67.5                  ? '↘ down-right'
+                  : ang < 112.5                 ? '↓ down'
+                  : ang < 157.5                 ? '↙ down-left'
+                  : ang < 202.5                 ? '← left'
+                  : ang < 247.5                 ? '↖ up-left'
+                  : ang < 292.5                 ? '↑ up'
+                  :                               '↗ up-right';
+    const cycleTicks = dist > 0 ? Math.round((2 * dist / spd)) : 0;
+    $('move-hint-text').textContent =
+      `Oscillates ${dist}px ${compass} at ${spd.toFixed(1)}px/tick · full cycle ≈ ${cycleTicks} ticks (${(cycleTicks/60).toFixed(2)}s)`;
+  }
+}
+
+function loadForm(def) {
+  if (!def) {
+    selectedId = null;
+    $('fid').value = '';
+    setPhysics(0.55, 0.97);
+    $('fcolor').value  = '#7a5530';
+    $('fstroke').value = '#3a2210';
+    $('fw').value=80; $('fh').value=20; $('fr').value=20;
+    setMagnetic(0, 150);
+    $('frotspeed').value = 0; $('frotspeed-sl').value = 0;
+    setMovement(0, 0, 100);
+    polyPoints=[];
+    setType('box');
+    renderList();
+    renderPreview();
+    updateOutput();
+    return;
+  }
+
+  selectedId = def.id;
+  $('fid').value = def.id;
+  $('fw').value  = def.w  ?? 80;
+  $('fh').value  = def.h  ?? 20;
+  $('fr').value  = def.r  ?? 20;
+  setPhysics(def.bounce ?? 0.55, def.drag ?? 0.97);
+  $('fcolor').value  = def.color  || '#7a5530';
+  $('fstroke').value = def.stroke || '#3a2210';
+  setMagnetic(def.magStrength ?? 0, def.magRadius ?? 150);
+  $('frotspeed').value    = def.rotSpeed ?? 0;
+  $('frotspeed-sl').value = def.rotSpeed ?? 0;
+  setMovement(def.moveSpeed ?? 0, def.moveAngle ?? 0, def.moveDist ?? 100);
+  polyPoints = (def.type==='poly' && def.verts) ? def.verts.map(v=>[...v]) : [];
+  setType(def.type || 'box');
+  renderList();
+  renderPreview();
+  updateOutput();
+}
+
+// ── Object list ───────────────────────────────────────────────────────────────
+
+function renderList() {
+  const list = $('object-list');
+  list.innerHTML = '';
+
+  defs.forEach(def => {
+    const btn = document.createElement('button');
+    btn.className = 'obj-btn' + (def.id===selectedId ? ' active' : '');
+
+    let size = '';
+    if (def.type==='box')    size = `${def.w}×${def.h}`;
+    if (def.type==='circle') size = `r${def.r}`;
+    if (def.type==='poly')   size = `${(def.verts||[]).length}pt`;
+
+    const used = usageCount(def.id);
+
+    btn.innerHTML = `
+      <div class="dot" style="background:${esc(def.color||'#888')}"></div>
+      <div class="obj-info">
+        <div class="obj-id">${esc(def.id)}</div>
+        <div class="obj-meta">${esc(def.type)} · ${esc(size)}</div>
+      </div>
+      <div class="badge">${used}</div>`;
+
+    btn.addEventListener('click', ()=>loadForm(def));
+    list.appendChild(btn);
+  });
+}
+
+// ── Save / duplicate / delete ─────────────────────────────────────────────────
+
+function saveDef() {
+  let def;
+  try { def=readForm(); } catch(e) { setStatus('form-status',e.message,true); return; }
+
+  const origIdx   = selectedId ? defs.findIndex(d=>d.id===selectedId) : -1;
+  const sameIdIdx = defs.findIndex(d=>d.id===def.id);
+
+  if (origIdx<0 && sameIdIdx>=0) { setStatus('form-status','That ID already exists.',true); return; }
+  if (origIdx>=0 && sameIdIdx>=0 && sameIdIdx!==origIdx) { setStatus('form-status','Another object uses that ID.',true); return; }
+
+  if (origIdx>=0) {
+    const oldId = defs[origIdx].id;
+    defs[origIdx] = def;
+    if (oldId!==def.id) placed.forEach(o=>{ if(o.defId===oldId) o.defId=def.id; });
+    selectedId = def.id;
+    setStatus('form-status','Updated ✓');
+  } else {
+    defs.push(def);
+    selectedId = def.id;
+    setStatus('form-status','Added ✓');
+  }
+
+  renderList(); renderPreview(); updateOutput();
+}
+
+function duplicateDef() {
+  let def;
+  try { def=readForm(); } catch(e) { setStatus('form-status',e.message,true); return; }
+
+  let base=def.id||'object', cand=base+'-copy', n=2;
+  while (defs.some(d=>d.id===cand)) cand=base+'-copy-'+n++;
+  def.id=cand;
+  defs.push(def);
+  loadForm(def);
+  setStatus('form-status','Duplicated ✓');
+}
+
+function deleteDef() {
+  if (!selectedId) { setStatus('form-status','No object selected.',true); return; }
+  const used = usageCount(selectedId);
+  if (used>0 && !confirm(`${used} placed object${used!==1?'s':''} use "${selectedId}".\nDelete definition anyway?`)) return;
+  const idx = defs.findIndex(d=>d.id===selectedId);
+  if (idx>=0) { defs.splice(idx,1); loadForm(null); setStatus('form-status','Deleted ✓'); }
+}
+
+// ── Preview animation (runs only when a magnetic object is selected) ──────────
+
+let _previewRaf = null;
+
+function startPreviewAnim() {
+  if (_previewRaf !== null) return;
+  // Set _previewRaf before renderPreview() runs so re-entrant calls are no-ops
+  function frame() { _previewRaf = requestAnimationFrame(frame); renderPreview(); }
+  _previewRaf = requestAnimationFrame(frame);
+}
+
+function stopPreviewAnim() {
+  if (_previewRaf === null) return;
+  cancelAnimationFrame(_previewRaf);
+  _previewRaf = null;
+}
+
+// ── Preview ───────────────────────────────────────────────────────────────────
+
+function renderPreview() {
+  const canvas=$('preview'), ctx=canvas.getContext('2d');
+  // Sync drawing buffer to actual CSS display size to avoid distortion
+  const wrap=$('preview-wrap');
+  if (wrap.clientWidth>0  && canvas.width  !== wrap.clientWidth)  canvas.width  = wrap.clientWidth;
+  if (wrap.clientHeight>0 && canvas.height !== wrap.clientHeight) canvas.height = wrap.clientHeight;
+  const W=canvas.width, H=canvas.height;
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#c8c0a4';
+  ctx.fillRect(0,0,W,H);
+
+  // grid
+  ctx.strokeStyle='rgba(28,36,24,0.07)'; ctx.lineWidth=1;
+  for (let x=0;x<=W;x+=20){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for (let y=0;y<=H;y+=20){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  // centre mark
+  ctx.strokeStyle='rgba(28,36,24,0.18)'; ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(W/2-9,H/2);ctx.lineTo(W/2+9,H/2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(W/2,H/2-9);ctx.lineTo(W/2,H/2+9);ctx.stroke();
+
+  let def;
+  try { def=readForm(); }
+  catch(e) {
+    $('stats').innerHTML=`<div class="sk" style="grid-column:1/3;color:var(--danger)">${esc(e.message)}</div>`;
+    return;
+  }
+
+  ctx.save();
+  ctx.translate(W/2, H/2);
+
+  // Movement preview — draw the path under the object, then offset the object
+  // along its current ping-pong phase. Scale the displayed path so any moveDist
+  // fits in the canvas while preserving the angle.
+  let _moveOffsetX = 0, _moveOffsetY = 0;
+  if (def.moveSpeed && def.moveDist) {
+    const tSec = performance.now() / 1000;
+    // Real game timing: 60 ticks/sec, full cycle = 2*dist/speed ticks
+    const cycleSec = (2 * def.moveDist / def.moveSpeed) / 60;
+    const cyclePos = (tSec / cycleSec) % 1;
+    const phase    = cyclePos < 0.5 ? cyclePos * 2 : (1 - cyclePos) * 2;
+    const rad      = (def.moveAngle * Math.PI) / 180;
+    const dx       = Math.cos(rad), dy = Math.sin(rad);
+    // Show the path at scale: cap at 30% of the smaller canvas dim so endpoints stay visible.
+    const pathScale = Math.min(1, (Math.min(W, H) * 0.30) / def.moveDist);
+    const pathLen   = def.moveDist * pathScale;
+    _moveOffsetX    = dx * phase * pathLen;
+    _moveOffsetY    = dy * phase * pathLen;
+
+    // Dashed path with endpoint marker
+    ctx.save();
+    ctx.strokeStyle = 'rgba(28,36,24,0.30)';
+    ctx.lineWidth   = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(dx * pathLen, dy * pathLen); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(28,36,24,0.45)';
+    ctx.beginPath(); ctx.arc(dx * pathLen, dy * pathLen, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.translate(_moveOffsetX, _moveOffsetY);
+  }
+
+  if (def.type==='box') {
+    const sc=Math.min(1, W*0.70/def.w, H*0.60/def.h);
+    ctx.scale(sc,sc);
+    const hw=def.w/2, hh=def.h/2;
+    ctx.fillStyle=def.color; ctx.fillRect(-hw,-hh,def.w,def.h);
+    ctx.fillStyle='rgba(255,255,255,0.10)'; ctx.fillRect(-hw,-hh,def.w,Math.min(6,def.h));
+    ctx.strokeStyle=def.stroke; ctx.lineWidth=2/sc; ctx.strokeRect(-hw,-hh,def.w,def.h);
+    // dimension annotation
+    ctx.fillStyle='rgba(28,36,24,0.40)';
+    ctx.font=`${10/sc}px ui-monospace,monospace`;
+    ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText(`${def.w} × ${def.h}`, 0, hh+8/sc);
+
+  } else if (def.type==='circle') {
+    const sc=Math.min(1, Math.min(W,H)*0.30/def.r);
+    ctx.scale(sc,sc);
+    ctx.beginPath(); ctx.arc(0,0,def.r,0,Math.PI*2);
+    ctx.fillStyle=def.color; ctx.fill();
+    ctx.beginPath(); ctx.arc(-def.r*0.28,-def.r*0.28,def.r*0.34,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,0.18)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(0,0,def.r,0,Math.PI*2);
+    ctx.strokeStyle=def.stroke; ctx.lineWidth=2/sc; ctx.stroke();
+    ctx.fillStyle='rgba(28,36,24,0.40)';
+    ctx.font=`${10/sc}px ui-monospace,monospace`;
+    ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText(`r ${def.r}`, 0, def.r+8/sc);
+
+  } else if (def.type==='poly' && def.verts && def.verts.length>=3) {
+    let maxE=0;
+    for (const [vx,vy] of def.verts) maxE=Math.max(maxE,Math.hypot(vx,vy));
+    const sc = maxE>0 ? Math.min(1, Math.min(W,H)*0.38/maxE) : 1;
+    ctx.scale(sc,sc);
+    ctx.beginPath();
+    ctx.moveTo(def.verts[0][0], def.verts[0][1]);
+    for (let i=1;i<def.verts.length;i++) ctx.lineTo(def.verts[i][0],def.verts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle=def.color; ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.09)'; ctx.fill();
+    ctx.strokeStyle=def.stroke; ctx.lineWidth=2/sc; ctx.stroke();
+    ctx.fillStyle='rgba(28,36,24,0.40)';
+    ctx.font=`${10/sc}px ui-monospace,monospace`;
+    ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText(`${def.verts.length} vertices`, 0, maxE+8/sc);
+  }
+
+  ctx.restore();
+
+  // Magnetic field rings — drawn after object so they overlay it
+  if (def.magStrength && def.magRadius) {
+    const t        = performance.now() / 1000;
+    const attract  = def.magStrength > 0;
+    const strength = Math.abs(def.magStrength);
+    const speed    = 0.25 + strength * 0.55;
+    const numRings = 4;
+    const maxAlpha = Math.min(0.65, 0.22 + strength * 0.09);
+    const lineW    = 0.9 + strength * 0.20;
+    const col      = attract ? '210,100,24' : '34,110,200';
+    // Scale magRadius to fill most of the preview canvas
+    const previewR = Math.min(W, H) * 0.44;
+
+    ctx.save();
+    ctx.translate(W/2, H/2);
+
+    ctx.beginPath(); ctx.arc(0, 0, previewR, 0, Math.PI*2);
+    ctx.strokeStyle = attract ? 'rgba(210,100,24,0.22)' : 'rgba(34,110,200,0.22)';
+    ctx.lineWidth = 0.8; ctx.setLineDash([4,6]); ctx.stroke(); ctx.setLineDash([]);
+
+    for (let i=0; i<numRings; i++) {
+      const phase = (t * speed + i / numRings) % 1;
+      const r     = attract ? previewR * (1 - phase) : previewR * phase;
+      const alpha = attract ? phase * maxAlpha : (1 - phase) * maxAlpha;
+      if (r < 2) continue;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2);
+      ctx.strokeStyle = `rgba(${col},${alpha.toFixed(2)})`;
+      ctx.lineWidth = lineW; ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // Keep RAF running while ANY animated property is set (magnetic or moving).
+  if ((def.magStrength && def.magRadius) || (def.moveSpeed && def.moveDist)) {
+    startPreviewAnim();
+  } else {
+    stopPreviewAnim();
+  }
+
+  // Stats panel
+  let sizeText='—';
+  if (def.type==='box')    sizeText=`${def.w} × ${def.h} px`;
+  if (def.type==='circle') sizeText=`radius ${def.r} px`;
+  if (def.type==='poly')   sizeText=`${(def.verts||[]).length} vertices`;
+
+  const used = selectedId ? usageCount(selectedId) : 0;
+  const bounceDesc = def.bounce>=1.4?'very bouncy':def.bounce>=1.0?'bouncy':def.bounce>=0.5?'standard':'absorbing';
+  const dragDesc   = def.drag>=0.99?'frictionless':def.drag>=0.95?'low friction':def.drag>=0.80?'standard':'high friction';
+  const magDesc    = !def.magStrength ? 'none'
+    : def.magStrength > 0 ? `attracts (${def.magStrength}, r=${def.magRadius})`
+                          : `repels (${Math.abs(def.magStrength)}, r=${def.magRadius})`;
+  const moveDesc   = !def.moveSpeed ? 'none'
+                                    : `${def.moveSpeed} px/tick @ ${def.moveAngle}°, ${def.moveDist}px range`;
+
+  $('stats').innerHTML=`
+    <span class="sk">ID</span>      <span class="sv">${esc(def.id||'—')}</span>
+    <span class="sk">Type</span>    <span class="sv">${esc(def.type)}</span>
+    <span class="sk">Size</span>    <span class="sv">${esc(sizeText)}</span>
+    <span class="sk">Bounce</span>  <span class="sv">${def.bounce} <span style="font-weight:400;opacity:.6">(${bounceDesc})</span></span>
+    <span class="sk">Drag</span>    <span class="sv">${def.drag} <span style="font-weight:400;opacity:.6">(${dragDesc})</span></span>
+    <span class="sk">Magnetic</span><span class="sv">${esc(magDesc)}</span>
+    <span class="sk">Movement</span><span class="sv">${esc(moveDesc)}</span>
+    <span class="sk">Placed</span>  <span class="sv">${used}</span>
+  `;
+}
+
+// ── Poly canvas ───────────────────────────────────────────────────────────────
+
+function drawPolyCanvas() {
+  const canvas=$('poly-canvas'), ctx=canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height, cx=W/2, cy=H/2;
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#c8c0a4'; ctx.fillRect(0,0,W,H);
+
+  // grid
+  ctx.strokeStyle='rgba(28,36,24,0.07)'; ctx.lineWidth=1;
+  for(let x=0;x<=W;x+=20){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<=H;y+=20){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  // boundary circle
+  ctx.strokeStyle='rgba(28,36,24,0.12)'; ctx.lineWidth=1;
+  ctx.setLineDash([3,4]);
+  ctx.beginPath(); ctx.arc(cx,cy,PR,0,Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // crosshair
+  ctx.strokeStyle='rgba(28,36,24,0.18)'; ctx.lineWidth=1;
+  ctx.setLineDash([3,3]);
+  ctx.beginPath();ctx.moveTo(cx,cy-PR);ctx.lineTo(cx,cy+PR);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx-PR,cy);ctx.lineTo(cx+PR,cy);ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (polyPoints.length===0) {
+    ctx.fillStyle='rgba(28,36,24,0.28)';
+    ctx.font='10px ui-monospace,monospace';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('Click to add vertices', cx, cy);
+    updatePolyCount(); return;
+  }
+
+  // polygon fill — drawn in point order, so concave shapes render correctly
+  const pts=getPolyVerts();
+  if (pts.length>=3) {
+    ctx.beginPath();
+    ctx.moveTo(cx+pts[0][0], cy+pts[0][1]);
+    for(let i=1;i<pts.length;i++) ctx.lineTo(cx+pts[i][0], cy+pts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle='rgba(74,99,71,0.16)'; ctx.fill();
+    ctx.strokeStyle='rgba(74,99,71,0.65)'; ctx.lineWidth=1.5; ctx.stroke();
+  } else if (pts.length===2) {
+    ctx.beginPath();
+    ctx.moveTo(cx+pts[0][0],cy+pts[0][1]);
+    ctx.lineTo(cx+pts[1][0],cy+pts[1][1]);
+    ctx.strokeStyle='rgba(74,99,71,0.65)'; ctx.lineWidth=1.5; ctx.stroke();
+  }
+
+  // centre dot
+  ctx.beginPath(); ctx.arc(cx,cy,3,0,Math.PI*2);
+  ctx.fillStyle='rgba(28,36,24,0.32)'; ctx.fill();
+
+  // vertices
+  for (let i=0;i<polyPoints.length;i++) {
+    const [px,py]=polyPoints[i];
+    const drag=i===polyDragIdx, hover=i===polyHoverIdx;
+    ctx.beginPath(); ctx.arc(cx+px, cy+py, drag?7:hover?6:5, 0, Math.PI*2);
+    ctx.fillStyle = drag?'#c84830' : hover?'#4a6347' : '#2a3a26';
+    ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.80)'; ctx.lineWidth=1.5; ctx.stroke();
+  }
+
+  updatePolyCount();
+}
+
+function updatePolyCount() {
+  const n=polyPoints.length;
+  $('poly-count').textContent = n===0 ? '0 points' : `${n} point${n!==1?'s':''}`;
+}
+
+function polyCanvasXY(e) {
+  const c=$('poly-canvas'), r=c.getBoundingClientRect();
+  return [
+    (e.clientX-r.left)*(c.width/r.width)   - PC,
+    (e.clientY-r.top) *(c.height/r.height) - PC,
+  ];
+}
+
+function nearestPoint(x, y, thresh=10) {
+  let best=-1, bestD=thresh;
+  for (let i=0;i<polyPoints.length;i++) {
+    const d=Math.hypot(x-polyPoints[i][0], y-polyPoints[i][1]);
+    if (d<bestD) { bestD=d; best=i; }
+  }
+  return best;
+}
+
+function bindPolyCanvas() {
+  const c=$('poly-canvas');
+
+  c.addEventListener('mousedown', e=>{
+    e.preventDefault(); if (e.button!==0) return;
+    const [x,y]=polyCanvasXY(e);
+    const near=nearestPoint(x,y);
+    if (near>=0) {
+      polyDragIdx=near;
+    } else {
+      const cx=Math.max(-PR,Math.min(PR,x)), cy2=Math.max(-PR,Math.min(PR,y));
+      polyPoints.push([Math.round(cx), Math.round(cy2)]);
+      polyDragIdx=polyPoints.length-1;
+    }
+    drawPolyCanvas(); renderPreview(); updateOutput();
+  });
+
+  c.addEventListener('mousemove', e=>{
+    const [x,y]=polyCanvasXY(e);
+    if (polyDragIdx>=0) {
+      polyPoints[polyDragIdx]=[Math.round(Math.max(-PR,Math.min(PR,x))), Math.round(Math.max(-PR,Math.min(PR,y)))];
+      drawPolyCanvas(); renderPreview(); updateOutput();
+    } else {
+      const near=nearestPoint(x,y);
+      if (near!==polyHoverIdx) { polyHoverIdx=near; drawPolyCanvas(); }
+    }
+  });
+
+  c.addEventListener('mouseup',    ()=>{ polyDragIdx=-1; drawPolyCanvas(); });
+  c.addEventListener('mouseleave', ()=>{ polyDragIdx=-1; polyHoverIdx=-1; drawPolyCanvas(); });
+
+  c.addEventListener('contextmenu', e=>{
+    e.preventDefault();
+    const [x,y]=polyCanvasXY(e);
+    const near=nearestPoint(x,y,12);
+    if (near>=0) {
+      polyPoints.splice(near,1);
+      if (polyDragIdx===near) polyDragIdx=-1;
+      polyHoverIdx=-1;
+      drawPolyCanvas(); renderPreview(); updateOutput();
+    }
+  });
+}
+
+// ── Build preset chips ────────────────────────────────────────────────────────
+
+function buildPresets() {
+  const grid=$('preset-grid');
+  PRESETS.forEach(p=>{
+    const btn=document.createElement('button');
+    btn.className='preset-btn';
+    btn.innerHTML=`<span class="pdot" style="background:${p.color}"></span>${esc(p.name)}`;
+    btn.addEventListener('click',()=>{
+      setPhysics(p.bounce, p.drag);
+      $('fcolor').value=p.color; $('fstroke').value=p.stroke;
+      renderPreview(); updateOutput();
+    });
+    grid.appendChild(btn);
+  });
+}
+
+// ── Build colour swatches ─────────────────────────────────────────────────────
+
+const FILL_SWATCHES   = ['#7a5530','#d8cc80','#b8dcf4','#2c2424','#c84830','#b4b1ad','#8898a8','#3a7048',
+                          '#7030a0','#e04898','#f0c020','#20b0a0','#e08030'];
+const STROKE_SWATCHES = ['#3a2210','#b09840','#5890c8','#140c0c','#7a1a10','#7a7876','#506070','#1e3e28',
+                          '#401870','#901060','#a08010','#106870','#a05010'];
+
+function buildSwatches(containerId, colors, inputId) {
+  const box=$(containerId);
+  colors.forEach(c=>{
+    const sw=document.createElement('div');
+    sw.className='swatch'; sw.style.background=c; sw.title=c;
+    sw.addEventListener('click',()=>{ $(inputId).value=c; renderPreview(); updateOutput(); });
+    box.appendChild(sw);
+  });
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+
+function makeObjectsJs() {
+  return `// Object type library. Each entry defines a reusable collision + visual shape.
+// type 'box'    — rectangle, w × h, centred on placement point
+// type 'circle' — filled circle, radius r
+// type 'poly'   — custom polygon (convex or concave); verts = [[x,y],...] in order around the shape
+// bounce >1 makes an object bouncier than the terrain default.
+// drag   <1 adds surface friction; 1.0 = frictionless.
+const OBJECT_DEFS = ${JSON.stringify(defs, null, 2)};
+
+// Instances placed on the course.
+// x, y  — world-space centre · angle — radians · scale — size multiplier
+// To update: open editor (T), place objects, click ⎘ objects, paste here.
+const PLACED_OBJECTS = ${JSON.stringify(placed, null, 2)};
+`;
+}
+
+function updateOutput() { $('output').value=makeObjectsJs(); }
+
+async function copyOutput() {
+  updateOutput();
+  try {
+    await navigator.clipboard.writeText($('output').value);
+    setStatus('export-status','Copied to clipboard ✓');
+  } catch(e) {
+    $('output').select();
+    setStatus('export-status','Could not copy — text selected.', true, 4000);
+  }
+}
+
+function downloadOutput() {
+  updateOutput();
+  const blob=new Blob([$('output').value],{type:'text/javascript'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='objects.js';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  setStatus('export-status','Downloaded ✓');
+}
+
+// ── Utility ───────────────────────────────────────────────────────────────────
+
+function esc(v) {
+  return String(v)
+    .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+    .replaceAll('"','&quot;').replaceAll("'",'&#039;');
+}
+
+// ── Event wiring ──────────────────────────────────────────────────────────────
+
+function bindEvents() {
+  $('new-btn').addEventListener('click',()=>{ loadForm(null); setStatus('form-status','New object started.'); });
+  $('save-btn').addEventListener('click', saveDef);
+  $('duplicate-btn').addEventListener('click', duplicateDef);
+  $('delete-btn').addEventListener('click', deleteDef);
+  $('copy-btn').addEventListener('click', copyOutput);
+  $('download-btn').addEventListener('click', downloadOutput);
+
+  // Type tabs
+  document.querySelectorAll('.type-tab').forEach(b=>b.addEventListener('click',()=>setType(b.dataset.type)));
+
+  // Poly shape presets
+  document.querySelectorAll('.shape-btn').forEach(b=>b.addEventListener('click',()=>{
+    const s=b.dataset.shape;
+    if (s==='clear') polyPoints=[];
+    else if (SHAPE_PRESETS[s]) polyPoints=SHAPE_PRESETS[s].map(p=>[...p]);
+    polyDragIdx=-1; polyHoverIdx=-1;
+    drawPolyCanvas(); renderPreview(); updateOutput();
+  }));
+
+  // Slider ↔ number sync
+  $('fbounce-sl').addEventListener('input',()=>{ $('fbounce').value=$('fbounce-sl').value; renderPreview(); updateOutput(); });
+  $('fbounce').addEventListener('input',   ()=>{ $('fbounce-sl').value=$('fbounce').value; renderPreview(); updateOutput(); });
+  $('fdrag-sl').addEventListener('input',  ()=>{ $('fdrag').value=$('fdrag-sl').value;     renderPreview(); updateOutput(); });
+  $('fdrag').addEventListener('input',     ()=>{ $('fdrag-sl').value=$('fdrag').value;     renderPreview(); updateOutput(); });
+
+  // Magnetic strength slider ↔ number
+  $('fmagstr-sl').addEventListener('input', ()=>{
+    $('fmagstr').value = $('fmagstr-sl').value; syncMagRow(); renderPreview(); updateOutput();
+  });
+  $('fmagstr').addEventListener('input', ()=>{
+    $('fmagstr-sl').value = $('fmagstr').value; syncMagRow(); renderPreview(); updateOutput();
+  });
+  // Magnetic radius slider ↔ number
+  $('fmagrad-sl').addEventListener('input', ()=>{
+    $('fmagrad').value = $('fmagrad-sl').value; renderPreview(); updateOutput();
+  });
+  $('fmagrad').addEventListener('input', ()=>{
+    $('fmagrad-sl').value = $('fmagrad').value; renderPreview(); updateOutput();
+  });
+
+  // Rotation speed slider ↔ number
+  $('frotspeed-sl').addEventListener('input', ()=>{
+    $('frotspeed').value = $('frotspeed-sl').value; renderPreview(); updateOutput();
+  });
+  $('frotspeed').addEventListener('input', ()=>{
+    $('frotspeed-sl').value = $('frotspeed').value; renderPreview(); updateOutput();
+  });
+
+  // Movement speed / angle / distance — each slider+number pair stays in sync,
+  // and any nonzero speed reveals the angle+distance rows via syncMoveRow.
+  $('fmovespd-sl').addEventListener('input', ()=>{
+    $('fmovespd').value = $('fmovespd-sl').value; syncMoveRow(); renderPreview(); updateOutput();
+  });
+  $('fmovespd').addEventListener('input', ()=>{
+    $('fmovespd-sl').value = $('fmovespd').value; syncMoveRow(); renderPreview(); updateOutput();
+  });
+  $('fmoveang-sl').addEventListener('input', ()=>{
+    $('fmoveang').value = $('fmoveang-sl').value; syncMoveRow(); renderPreview(); updateOutput();
+  });
+  $('fmoveang').addEventListener('input', ()=>{
+    $('fmoveang-sl').value = $('fmoveang').value; syncMoveRow(); renderPreview(); updateOutput();
+  });
+  $('fmovedist-sl').addEventListener('input', ()=>{
+    $('fmovedist').value = $('fmovedist-sl').value; syncMoveRow(); renderPreview(); updateOutput();
+  });
+  $('fmovedist').addEventListener('input', ()=>{
+    $('fmovedist-sl').value = $('fmovedist').value; syncMoveRow(); renderPreview(); updateOutput();
+  });
+
+  // Other inputs
+  ['fid','fw','fh','fr','fcolor','fstroke'].forEach(id=>{
+    $(id).addEventListener('input',()=>{ renderPreview(); updateOutput(); });
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', e=>{
+    if (e.key==='s' && (e.ctrlKey||e.metaKey)) { e.preventDefault(); saveDef(); }
+    if (e.key==='d' && (e.ctrlKey||e.metaKey)) { e.preventDefault(); duplicateDef(); }
+  });
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+
+function init() {
+  loadInitialData();
+  buildPresets();
+  buildSwatches('fill-swatches',   FILL_SWATCHES,   'fcolor');
+  buildSwatches('stroke-swatches', STROKE_SWATCHES, 'fstroke');
+  bindPolyCanvas();
+  bindEvents();
+  renderList();
+  loadForm(defs[0] || null);
+  updateOutput();
+}
+
+init();
+})();
+</script>
+</body>
+</html>
