@@ -124,10 +124,10 @@ local function act(what)
   elseif what == "resume" then paused = nil
   elseif what == "walk" then paused = nil; ses:giveUp()
   elseif what == "restart" then
-    if ses.confirm then Save.data.runs[args.course.id] = nil; App().go("play", { course = args.course }) else ses.confirm = true end
+    if ses.confirm then Save.data.runs[args.course.id] = nil; App().go("play", { course = args.course, back = args.back, backArgs = args.backArgs }) else ses.confirm = true end
   elseif what == "settings" then settings = true
   elseif what == "home" then App().go(args.back or "club", args.backArgs or {})
-  elseif what == "again" then App().go("play", { course = args.course }) end
+  elseif what == "again" then App().go("play", { course = args.course, back = args.back, backArgs = args.backArgs }) end
 end
 
 -- ── Hands ───────────────────────────────────────────────────────────

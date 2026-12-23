@@ -1,7 +1,9 @@
 -- Courses you've drawn: one Lua file each, in the save folder's "courses" directory.
 local U = require("src.util")
 local C = require("src.courses")
+local D = require("src.defs")
 local L = { dir = "courses" }
+local wet = { water = true, sand = true, lava = true, void = true, ink = true }
 
 local function slug(s)
   s = s:lower():gsub("[^%w]+", "-"):gsub("^%-+", ""):gsub("%-+$", "")
@@ -15,7 +17,11 @@ function L.check(l)
   if type(l.holes) ~= "table" or #l.holes < 1 then return false, "no holes" end
   for _, h in ipairs(l.holes) do if type(h) ~= "table" or type(h.x) ~= "number" then return false, "bad hole" end end
   l.worldWidth = tonumber(l.worldWidth) or l.terrain[#l.terrain][1] - 300
-  l.objects, l.liquids, l.islands = l.objects or {}, l.liquids or {}, l.islands or {}
+  local function sift(t, ok) local r = {}; for _, v in ipairs(type(t) == "table" and t or {}) do if type(v) == "table" and ok(v) then r[#r + 1] = v end end return r end
+  local num = function(v) return type(v) == "number" end
+  l.objects = sift(l.objects, function(o) return D.by[o.id] and num(o.x) and num(o.y) end)
+  l.liquids = sift(l.liquids, function(q) return wet[q.type] and num(q.y) and num(q.x1) and num(q.x2) end)
+  l.islands = sift(l.islands, function(p) for _, v in ipairs(p) do if type(v) ~= "table" or not (num(v[1]) and num(v[2])) then return false end end return #p >= 3 end)
   l.palette = C.palettes[l.palette or ""] and l.palette or "links"
   l.name = tostring(l.name or "Untitled")
   return l

@@ -9,7 +9,7 @@ local H = {}
 
 local function pips(x, y, icon, n, of, color, name, cool, dim)
   G.text(name, x, y - 9, "caps", 13, G.c.soft, { track = 1.2 })
-  local x0 = x + 62
+  local x0 = x + 68
   local step = of > 10 and math.max(6, 188 / of) or 21
   if of == 0 then G.text("none yet", x0 - 4, y - 9, "italic", 13, "#a3977a") return 60 end
   if of > 30 then G.icon(icon, x0 + 2, y, 8, color); G.text("× " .. n, x0 + 16, y - 10, "caps", 16, G.c.ink) return 60 end
@@ -28,7 +28,7 @@ function H.bag(s)
   local rows = 1 + (lv.slams > 0 and 1 or 0) + (lv.flaps > 0 and 1 or 0)
   local width = 164
   for _, n in ipairs({ math.max(kit.shots, lv.shots), lv.slams, lv.flaps }) do
-    if n <= 30 then width = math.max(width, 100 + math.min(200, n * 21)) end
+    if n <= 30 then width = math.max(width, 106 + math.min(200, n * 21)) end
   end
   local h = 22 + rows * 27
   G.card(16, 14, width, h, { r = 4, inset = 4, blur = 10, shadow = 0.28 })

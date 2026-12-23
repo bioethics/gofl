@@ -53,16 +53,20 @@ local function build()
   cost = builtAt - t0
 end
 local function mark()                                      -- call before changing anything
-  undo[#undo + 1] = U.copy(lvl)
+  undo[#undo + 1] = { lvl = U.copy(lvl), saved = saved, redo = redo }
   if #undo > 80 then table.remove(undo, 1) end
-  redo = {}
-  saved = false
+  redo, saved = {}, false
+end
+local function unmark()                                    -- …and this once it's clear nothing did change
+  local e = undo[#undo]
+  if e and U.serialize(e.lvl) == U.serialize(lvl) then undo[#undo], redo, saved = nil, e.redo, e.saved end
 end
 local function step(from, to)
   if #from == 0 then return end
-  to[#to + 1] = lvl
-  lvl = table.remove(from)
-  sel, drag, hot, dirty, saved = nil, nil, nil, true, false
+  to[#to + 1] = { lvl = lvl, saved = saved, redo = {} }
+  local e = table.remove(from)
+  lvl, saved = e.lvl, e.saved
+  sel, drag, hot, dirty = nil, nil, nil, true
   Sfx.play("page", 0.6)
 end
 
@@ -84,13 +88,23 @@ function S.tick() if world then world.ticks = world.ticks + 1; world:moveObjects
 
 local function save()
   local f, err = L.save(lvl, file)
-  if f then file, saved = f, true; say("Saved"); Sfx.play("purchase") else say("Couldn't save: " .. tostring(err)) end
+  if f then
+    file, saved = f, true; say("Saved")
+    for _, l in ipairs({ undo, redo }) do for _, e in ipairs(l) do e.saved = false end end
+   ;  Sfx.play("purchase")
+  else say("Couldn't save: " .. tostring(err)) end
 end
 local function play()
   local c = C.fromFile(file or "draft", lvl, true)
   local level = U.copy(lvl)
   level.teeX = U.clamp(snap(cam.x - 200), 60, lvl.worldWidth - 300)
-  if abs(level.teeX - 80) < 400 then level.teeX = nil end
+  for _ = 1, 60 do                                         -- not in the drink
+    local wet
+    for _, l in ipairs(lvl.liquids) do if level.teeX > l.x1 - 60 and level.teeX < l.x2 + 60 then wet = l.x2 + 80 end end
+    for _, h in ipairs(lvl.holes) do if abs(h.x - level.teeX) < 180 then wet = h.x + 200 end end
+    if wet and wet < lvl.worldWidth - 200 then level.teeX = snap(wet) else break end
+  end
+  if abs(level.teeX - T.teeX) < 400 then level.teeX = nil end
   c.make = function() return U.copy(level) end
   go("play", { course = c, back = "editor", backArgs = { resume = true } })
 end
@@ -376,11 +390,17 @@ local function erase(x, y)
   elseif tool == "thing" then
     if thing then thing = nil; return true end
     local o = thingAt(x, y); if o then mark(); removeThing(o); if sel == o then sel = nil end dirty = true; return true end
-  elseif tool == "paint" then local keep = surf; surf = 0; mark(); if paintAt(x, y) then dirty = true end surf = keep; return true end
+  elseif tool == "paint" then local keep = surf; surf = 0; mark(); if paintAt(x, y) then dirty = true end surf = keep; unmark(); return true end
 end
 
+local letGo
 function S.mousereleased(mx, my, b)
   if not drag then return end
+  local pan = drag.pan
+  letGo(mx, my)
+  if not pan then unmark() end
+end
+function letGo(mx, my)
   UI.mx, UI.my = mx, my
   local d = drag
   drag = nil

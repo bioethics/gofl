@@ -148,6 +148,11 @@ end
 -- Reads such a file back in an empty environment: data only, no access to anything.
 function U.deserialize(s)
   if s:byte(1) == 27 then return nil, "bytecode refused" end
+  -- these files are plain tables; anything that could run (or run for ever) is turned away
+  local bare = (" " .. s .. " "):gsub("\\.", ""):gsub('"[^"\n]*"', '""'):gsub("'[^'\n]*'", "''"):gsub("%-%-[^\n]*", "")
+  for _, k in ipairs({ "function", "while", "repeat", "for", "goto" }) do
+    if bare:find("[^%w_]" .. k .. "[^%w_]") then return nil, "that's a program, not a course" end
+  end
   local f, err = loadstring(s)
   if not f then return nil, err end
   setfenv(f, {})
