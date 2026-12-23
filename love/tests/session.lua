@@ -55,7 +55,7 @@ local function choose(s)
   local w = s.world
   local boost = 1 + w.kit.drive * T.driveStep * w:stat("driveStr")
   local up = w.level.vertical
-  local best, plan, pin = -1e18, { dx = 150, dy = -150 }, math.max(1, s.passed - 3)
+  local best, plan, pin = -1e18, { dx = 150, dy = -150 }, up and 1 or s.pin or 1
   local last = w.kit.shots == 1
   for n = 1, up and ideas * 2 or ideas do
     local a = up and -30 - math.random() * 120 or -12 - math.random() * 66
@@ -65,8 +65,9 @@ local function choose(s)
     local p = { dx = math.cos(a) * d, dy = math.sin(a) * d, flap = w.kit.flaps > 0 and n % 3 > 0, slam = w.kit.slams > 0 and n % 4 < 2 }
     local x, y, how, hole = try(s, p, pin)
     local v = up and -y or x
-    -- a hole in the hand beats a bit more fairway, the more so the richer it is
-    if how == "sink" then v = v + 1500 + hole * 900 + (hole == s.holes and 1e6 or 0) elseif how == "lost" then v = v - 4000 end
+    -- Sinking ends the round, so a cheap cup early on is a waste of hits. Press on while there are
+    -- hits to press on with, then take the best cup in reach.
+    if how == "sink" then v = hole == s.holes and 1e6 or (hole >= (s.top or 0) or w.kit.shots <= 3) and v + 1500 + hole * 900 or v - 6000 elseif how == "lost" then v = v - 4000 end
     if v > best then best, plan = v, p end
   end
   local e, k = math.rad((math.random() + math.random() - 1) * wild), 1 + (math.random() + math.random() - 1) * power
@@ -101,9 +102,10 @@ for _, c in ipairs(C.list) do
         if s.result then
           if os.getenv("LOG") then
             local l = s.lv
-            io.write(("%s r%d hits %d slam %d/%d flap %d/%d drive %d  $%d  round +%d  peak %d (%s) end %d\n"):format(c.id, s.round, l.shots, l.slams, l.superSlam, l.flaps, l.superFlap, l.drive, s.money, s.result.total, s.roundPeak, s.passed, s.world.ball.x))
+            io.write(("%s r%d hits %d slam %d/%d flap %d/%d drive %d  $%d  round +%d  peak %d (%s) end %d\n"):format(c.id, s.round, l.shots, l.slams, l.superSlam, l.flaps, l.superFlap, l.drive, s.money, s.result.total, s.roundPeak, s.top or 0, s.world.ball.x))
           end
-          sunk[#sunk + 1] = (s.result.sunk or 0) .. "/" .. s.result.total
+          for i in pairs(s.sunk) do s.top = math.max(s.top or 0, i) end
+          sunk[#sunk + 1] = s.result.lines[1] and s.result.lines[1].hole or "-"
           if s.result.finished then done = s.result; break end
           shop(s); s:teeOff()
         elseif w.state == "play" and b.resting then plan = choose(s); w:shoot(plan.dx, plan.dy); air = 0
@@ -114,8 +116,8 @@ for _, c in ipairs(C.list) do
         end
         s:update(); ticks = ticks + 1
       end
-      print(("%-12s %d  rounds %2d %s  par %d/%d  %.1f min  shots %d  $%d  passed %d/%d  %s"):format(c.id, seed, s.round, done and ("tier " .. done.tier) or "--", c.par, c.super,
-        ticks / 3600, Save.data.stats.shots, s.earned, s.passed, s.holes, table.concat(sunk, " ")))
+      print(("%-12s %d  rounds %2d %s  par %d/%d  %.1f min  shots %d  $%d  best %d/%d  %s"):format(c.id, seed, s.round, done and ("tier " .. done.tier) or "--", c.par, c.super,
+        ticks / 3600, Save.data.stats.shots, s.earned, s.top or 0, s.holes, table.concat(sunk, " ")))
       local e = {}
       for k, v in pairs(ev) do if not ("bounce rest shot tee sink sunk slamReady flap slam denied splash"):find(k, 1, true) then e[#e + 1] = k .. "=" .. v end end
       table.sort(e); print("      " .. table.concat(e, " "))

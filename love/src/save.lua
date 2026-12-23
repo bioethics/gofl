@@ -5,7 +5,7 @@ local Save = { data = nil, file = "save.lua" }
 local function fresh()
   return {
     version = 1,
-    settings = { sfx = true, volume = 0.8, ambience = true, dayNight = true, shake = true, zoom = true, fullscreen = false, rules = "on",
+    settings = { sfx = true, volume = 0.8, ambience = true, dayNight = true, shake = true, zoom = true, fullscreen = false,
                  ball = "classic" },
     stars = 0,
     stats = { holesSunk = 0, coursesCompleted = 0, earned = 0, shots = 0, longest = 0, balls = 0 },

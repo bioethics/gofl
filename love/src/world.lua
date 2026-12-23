@@ -558,6 +558,7 @@ function World:physics()
 
   local sp = U.len(b.vx, b.vy)
   local n = min(60, max(1, ceil(sp / (b.r * 0.8))))
+  local share = (max(1, ceil(sp / (b.r * 0.9))) + 1) / n
   local near = {}
   local reach = sp + b.r + 8
   for _, o in ipairs(self.objects) do
@@ -571,6 +572,7 @@ function World:physics()
     b.x, b.y = b.x + b.vx / n, b.y + b.vy / n
     if cube then b.a = b.a + b.spin / n end
     self:hitObjects(near)
+    self:tug(share)
     inVoid = self:inVoid()
     if inVoid then self:voidWalls(inVoid)
     elseif cube then self:hitCourseCube() else self:hitCourse() end

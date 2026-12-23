@@ -98,7 +98,6 @@ function H.strip(s)
     local x = at(c.x)
     G.set("#f7efda"); lg.setLineWidth(1.2); lg.line(x, y + 4, x, y - 8)
     G.set(c.lid and "#8d8670" or s.sunk[c.i] and "#7fc08a" or "#e0503c"); lg.polygon("fill", x, y - 9, x + 8, y - 6, x, y - 3)
-    if c == w.house then G.set(s.camp and "#ffd88a" or "#b9b29a"); lg.rectangle("fill", x - 12, y - 2, 8, 6); lg.polygon("fill", x - 14, y - 2, x - 2, y - 2, x - 8, y - 8) end
   end
   local bx = at(w.vehicle and w.vehicle.x or w.ball.x)
   G.set("#14261b"); lg.circle("fill", bx, y + 4, 6.5); G.set("#fffaf0"); lg.circle("fill", bx, y + 4, 4.8)

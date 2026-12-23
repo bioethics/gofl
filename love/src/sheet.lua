@@ -41,7 +41,7 @@ local function item(s, it, x, y, w, h)
     local label = "$" .. U.commas(cost)
     local pw = math.max(50, G.width(label, "caps", 17) + 22)
     local px = x + w - pw - 10
-    local on2 = s.sale and s.sale.id == it.id
+    local on2 = s:onSale(it)
     G.set(on2 and G.c.cherry or can and "#24513a" or "#b9ad8c"); lg.polygon("fill", px, y + h / 2 - 14 + dy, px + pw, y + h / 2 - 14 + dy, px + pw, y + h / 2 + 14 + dy, px, y + h / 2 + 14 + dy, px - 9, y + h / 2 + dy)
     G.set("#fbf5e4"); lg.circle("fill", px - 1, y + h / 2 + dy, 2.2)
     G.text(label, px + pw / 2 + 2, y + h / 2 - 9 + dy, "caps", 17, "#fbf5e4", { align = "center" })
@@ -69,7 +69,7 @@ function M.round(s, k, dt)
   local cx = x + 14 + L / 2
   G.text(s.course.name:upper(), cx, y + 30, "caps", 13, G.c.brass, { align = "center", track = 3 })
   local head = heads[r.kind]
-  G.text(r.kind == "sunk" and (r.sunk > 2 and "Splendid" or r.sunk == 2 and "Handsomely done" or "Well played") or head[1], cx, y + 44, "script", 42, G.c.red, { align = "center" })
+  G.text(head[1], cx, y + 44, "script", 42, G.c.red, { align = "center" })
   G.text("Round " .. s.round, cx, y + 98, "italic", 16, G.c.soft, { align = "center" })
   G.rule(x + 40, y + 126, L - 52)
   local ly = y + 140
@@ -92,8 +92,7 @@ function M.round(s, k, dt)
     G.set(G.c.line); lg.setLineWidth(1); lg.line(x + 38, ly + 2, x + L - 10, ly + 2)
     G.text("Round total", x + 38, ly + 8, "italic", 16, G.c.ink); G.text("$" .. U.commas(r.total), x + L - 10, ly + 8, "bold", 17, G.c.moss, { align = "right" })
   end
-  if r.house then G.text("The halfway house is open.\nYou'll start from No. " .. s.half, cx, y + H - 222, "pencil", 21, G.c.moss, { align = "center" })
-  elseif r.record and r.kind ~= "back" then G.text("furthest yet: " .. U.commas(math.floor(r.reach / 10)) .. " yd", cx, y + H - 196, "pencil", 21, G.c.cherry, { align = "center" }) end
+  if r.record and r.kind ~= "back" then G.text("furthest yet: " .. U.commas(math.floor(r.reach / 10)) .. " yd", cx, y + H - 196, "pencil", 21, G.c.cherry, { align = "center" }) end
   -- the purse
   local py = y + H - 164
   G.set("#24513a"); lg.rectangle("fill", x + 34, py, L - 40, 66, 4); G.set("#c9a257", 0.8); lg.setLineWidth(1); lg.rectangle("line", x + 37.5, py + 3.5, L - 47, 59, 3)

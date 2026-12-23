@@ -7,7 +7,7 @@ local T = {
   ceilingY = -200, ceilingPull = 0.0032,          -- gentle lid on the sky
 
   power = 0.13, maxDrag = 200,                     -- slingshot: launch speed = drag × power
-  driveStep = 0.20, driveCone = 2.2,               -- per Drive level: extra reach, extra wobble (deg)
+  driveStep = 0.20, driveCone = 3.5,               -- per Drive level: extra reach, extra wobble (deg)
 
   slam = 25.5, slamKeepX = 1.1, slamMinHeight = 20, slamCooldown = 52, slamBuffer = 9,
   superSlamHold = 15, superSlamFrames = 15,        -- hold to charge; frames per level
@@ -16,19 +16,18 @@ local T = {
   superFlapBase = 90, superFlapPerLevel = 60,
 
   -- surface code → how it bounces, how it rolls, and the steepest slope (sine) a ball will sit on.
-  -- The original parked the ball on anything under 40°, so it froze halfway up hills. Now it rolls
-  -- back down anything steeper than ~22°, and long grass is what holds it on a slope.
+  -- A slow ball stops on anything under 40°, anything at all in the rough, and almost nothing on ice.
   surfaces = {
-    [0] = { name = "Turf",      bounce = 0.45, drag = 0.978, rest = 0.38, sound = "bounce" },
+    [0] = { name = "Turf",      bounce = 0.45, drag = 0.978, rest = 0.643, sound = "bounce" },
     [1] = { name = "Rough",     bounce = 0.25, drag = 0.88,  rest = 1.0,  sound = "bounceSoft" },
     [2] = { name = "Ice",       bounce = 0.5,  drag = 0.998, rest = 0.087, sound = "bounceIce" },
-    [3] = { name = "Repulsor",  bounce = 0.45, drag = 0.978, rest = 0.38, sound = "bounce" },
-    [4] = { name = "Fan",       bounce = 0.45, drag = 0.978, rest = 0.38, sound = "bounce" },
-    [5] = { name = "Death",     bounce = 0.45, drag = 0.978, rest = 0.38, sound = "bounce" },
-    [6] = { name = "Flux",      bounce = 0.45, drag = 0.978, rest = 0.64, sound = "bounce", amp = 10, wave = 64,  speed = 110 },
-    [7] = { name = "Pulse",     bounce = 0.45, drag = 0.978, rest = 0.64, sound = "bounce", amp = 15, wave = 132, speed = 64 },
-    [8] = { name = "Surge",     bounce = 0.45, drag = 0.978, rest = 0.64, sound = "bounce", amp = 35, wave = 250, speed = 33 },
-    [9] = { name = "Rubber",    bounce = 0.85, drag = 0.965, rest = 0.38, sound = "bumper" },
+    [3] = { name = "Repulsor",  bounce = 0.45, drag = 0.978, rest = 0.643, sound = "bounce" },
+    [4] = { name = "Fan",       bounce = 0.45, drag = 0.978, rest = 0.643, sound = "bounce" },
+    [5] = { name = "Death",     bounce = 0.45, drag = 0.978, rest = 0.643, sound = "bounce" },
+    [6] = { name = "Flux",      bounce = 0.45, drag = 0.978, rest = 0.643, sound = "bounce", amp = 10, wave = 64,  speed = 110 },
+    [7] = { name = "Pulse",     bounce = 0.45, drag = 0.978, rest = 0.643, sound = "bounce", amp = 15, wave = 132, speed = 64 },
+    [8] = { name = "Surge",     bounce = 0.45, drag = 0.978, rest = 0.643, sound = "bounce", amp = 35, wave = 250, speed = 33 },
+    [9] = { name = "Rubber",    bounce = 0.85, drag = 0.965, rest = 0.643, sound = "bumper" },
   },
 
   repulsorField = 200, repulsorLift = 0.55, repulsorTicks = 180,

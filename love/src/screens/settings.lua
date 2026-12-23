@@ -15,13 +15,12 @@ local rows = {
   { "zoom", "Camera pulls back", "Zooms out to keep a high ball and the ground both in view" },
   { "dayNight", "Day and night", "On the outdoor courses, the sun goes round" },
   { "fullscreen", "Full screen", "F11 does this too" },
-  { "rules", "House rules", nil, "rules" },
 }
 
 -- Drawn as a card in the middle of whatever screen asked. True when closed.
 function S.panel(dt)
   local s = Save.data.settings
-  local W, H = 620, 566
+  local W, H = 620, 510
   local x, y = G.w / 2 - W / 2, G.h / 2 - H / 2
   G.card(x, y, W, H, { r = 5, inset = 8, blur = 30, shadow = 0.5 })
   G.text("Settings", x + W / 2, y + 14, "script", 48, G.c.red, { align = "center" })
@@ -34,10 +33,6 @@ function S.panel(dt)
       G.text(desc, x + 40, yy + 26, "italic", 13.5, G.c.soft)
       local v, held = UI.slider(id, s.volume, x + W - 230, yy + 22, 180, { lo = 0, hi = 1 })
       if v ~= s.volume then s.volume = v; s.sfx = v > 0; Sfx.apply(); if love.timer.getTime() - armed > 0.15 then armed = love.timer.getTime(); Sfx.play("bounce", 0.7) end end
-    elseif kind == "rules" then
-      local on = s.rules ~= "home"
-      G.text(on and "Play on: a sunk ball carries on from that green while there are hits in the bag" or "Home rules: sinking any hole ends the round, with a bonus for hits to spare", x + 40, yy + 26, "italic", 13.5, G.c.soft, { wrap = W - 270, lead = 1.02 })
-      if UI.button("rules", on and "PLAY ON" or "HOME RULES", x + W - 204, yy + 8, 158, 38, { kind = "paper", size = 15 }) then s.rules = on and "home" or "on" end
     else
       G.text(desc, x + 40, yy + 26, "italic", 13.5, G.c.soft)
       if UI.toggle(id, s[id], x + W - 100, yy + 8) then

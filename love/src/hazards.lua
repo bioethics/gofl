@@ -136,6 +136,15 @@ function World:fields()
     else b.vx, b.vy = ride.x * ride.v, ride.y * ride.v end
   end
 
+  for _, o in ipairs(self.objects) do if o.def.net then self:netTick(o) end end
+  self:windPush()
+end
+
+-- Magnets and fans act on every step of the ball's path rather than once a
+-- tick, so a ball shoved while travelling fast is shoved harder. k is the
+-- share of one such step (plus one, for the step in which the furniture moves).
+function World:tug(k)
+  local b = self.ball
   for _, o in ipairs(self.objects) do
     local d = o.def
     if d.mag then
@@ -145,7 +154,7 @@ function World:fields()
         local dead = o.r + b.r + 2
         if l > dead and l < o.field then
           local t = (l - dead) / (o.field - dead)
-          local f = d.mag * 4 * t * (1 - t) / l * 40 * self:stat("magnet")
+          local f = d.mag * 4 * t * (1 - t) / l * 40 * self:stat("magnet") * k
           b.vx, b.vy = b.vx - dx / l * f, b.vy - dy / l * f
         end
       end
@@ -156,13 +165,11 @@ function World:fields()
       local reach = d.reach * o.w / d.w
       local fwd = rx * fx + ry * fy
       if fwd > 0 and fwd < reach and abs(rx * -fy + ry * fx) <= o.w / 2 + b.r then
-        local s = d.fan * (1 - fwd / reach) / self:stat("weight")
+        local s = d.fan * (1 - fwd / reach) / self:stat("weight") * k
         b.vx, b.vy = b.vx + fx * s, b.vy + fy * s
       end
-    elseif d.net then self:netTick(o)
     end
   end
-  self:windPush()
 end
 
 -- Ttéia: gold thread that takes the ball in, stretches, and slings it back the way it came.
@@ -204,11 +211,17 @@ function World:portal(o)
     local p = self.portalLock
     if (b.x - p.x) ^ 2 + (b.y - p.y) ^ 2 > (p.r + b.r + 10) ^ 2 then self.portalLock = nil end
   end
-  if d2 > (o.r + b.r + 12) ^ 2 then return end
+  if d2 > (o.r + b.r + 12) ^ 2 or b.resting then return end
   local c, s = cos(o.a), sin(o.a)
   local lx, ly = dx * c + dy * s, -dx * s + dy * c
   local rx = o.r * 0.4
   if o.mate and not self.portalLock and lx > -rx * 0.2 then
+    if d2 < o.r * o.r and d2 > 1e-4 then             -- a gentle tug toward the throat, nothing at the rim
+      local d = sqrt(d2)
+      local t = max(0, (d - o.r * 0.5) / (o.r * 0.5))
+      local f = 0.2 * 4 * t * (1 - t)
+      b.vx, b.vy = b.vx - dx / d * f, b.vy - dy / d * f
+    end
     if (lx / (rx + b.r)) ^ 2 + (ly / (o.r + b.r)) ^ 2 <= 1 then
       local m = o.mate
       local vx, vy = World.portalTurn(b.vx, b.vy, o, m)
