@@ -19,7 +19,10 @@ local shadow
 -- What the hands do in mid-air: "far" spends flaps to stay up, "pin" slams when the ball is over a cup.
 local function hands(w, plan, pin)
   local b = w.ball
-  if plan.flap and b.vy > 4.5 and w.kit.flapsLeft > 0 and w.flapT == 0 then w:flapPress(); w:flapRelease() end
+  if plan.flap and b.vy > 4 and w.flapT == 0 and not w.flapHeld then
+    if w.kit.superFlap > 0 and w.flapPool > 0 then w:flapPress()        -- and keep holding
+    elseif w.kit.flapsLeft > 0 then w:flapPress(); w:flapRelease() end
+  end
   if plan.slam and w.kit.slamsLeft > 0 and w.slamT == 0 then
     for _, h in ipairs(w.cups) do
       if not h.gone and h.i >= pin and math.abs(b.x + b.vx * 8 - h.x) < 12 and b.y < h.y - 20 then w:slamPress(); w:slamRelease(); break end
@@ -51,13 +54,12 @@ local function choose(s)
   local up = w.level.vertical
   local best, plan, pin = -1e18, { dx = 150, dy = -150 }, math.max(1, s.passed - 3)
   local last = w.kit.shots == 1
-  local spare = w.kit.flapsLeft > 0 and (last or w.kit.flapsLeft >= w.kit.shots or math.random() < 0.5)
-  for n = 1, 28 do
+  for n = 1, up and 60 or 28 do
     local a = up and -30 - math.random() * 120 or -12 - math.random() * 66
     if not up and math.random() < 0.08 then a = 180 - a end
     a = math.rad(a)
     local d = T.maxDrag * boost * ((last or n > 14) and 0.2 + math.random() * 0.8 or 0.75 + math.random() * 0.25)
-    local p = { dx = math.cos(a) * d, dy = math.sin(a) * d, flap = spare and n % 2 == 0, slam = w.kit.slamsLeft > 0 and n % 4 < 2 }
+    local p = { dx = math.cos(a) * d, dy = math.sin(a) * d, flap = w.kit.flaps > 0 and n % 3 > 0, slam = w.kit.slams > 0 and n % 4 < 2 }
     local x, y, how, hole = try(s, p, pin)
     local v = up and -y or x
     -- a hole in the hand beats a bit more fairway, the more so the richer it is
@@ -73,7 +75,7 @@ local function shop(s)
   for _ = 1, 40 do
     local pick
     for _, i in ipairs(Session.stock) do
-      if s:available(i) and s:cost(i) <= s.money and (not pick or s:cost(i) * (i.id == "drive" and 0.5 or 1) < s:cost(pick)) then pick = i end
+      if i.id ~= "superSlam" and s:available(i) and s:cost(i) <= s.money and (not pick or s:cost(i) * (i.id == "drive" and 0.5 or i.id == "superFlap" and 0.7 or 1) < s:cost(pick)) then pick = i end
     end
     if not pick then return end
     s:buy(pick)
@@ -93,6 +95,10 @@ for _, c in ipairs(C.list) do
       while s.round <= 60 and os.clock() - t0 < (tonumber(os.getenv("BUDGET") or "") or 20) do
         local w, b = s.world, s.world.ball
         if s.result then
+          if os.getenv("LOG") then
+            local l = s.lv
+            io.write(("%s r%d hits %d slam %d/%d flap %d/%d drive %d  $%d  round +%d  peak %d (%s) end %d\n"):format(c.id, s.round, l.shots, l.slams, l.superSlam, l.flaps, l.superFlap, l.drive, s.money, s.result.total, s.roundPeak, s.passed, s.world.ball.x))
+          end
           sunk[#sunk + 1] = (s.result.sunk or 0) .. "/" .. s.result.total
           if s.result.finished then done = s.result; break end
           shop(s); s:teeOff()

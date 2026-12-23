@@ -11,9 +11,28 @@ local lg = love.graphics
 local App = { iris = 1, t = 0, toast = nil }
 local TICK = 1 / 60
 
+-- The window's icon: a ball on a green, drawn rather than shipped.
+local function icon()
+  local n = 128
+  local cv = lg.newCanvas(n, n, { msaa = 4, dpiscale = 1 })
+  lg.push("all"); lg.reset(); lg.setCanvas({ cv, stencil = false })
+  G.set("#1f4a36"); lg.rectangle("fill", 2, 2, n - 4, n - 4, 26, 26)
+  G.set("#c9a257"); lg.setLineWidth(4); lg.rectangle("line", 8, 8, n - 16, n - 16, 20, 20)
+  G.set("#f7efda"); lg.setLineWidth(5); lg.line(80, 98, 80, 24)
+  G.set("#c8452f"); lg.polygon("fill", 80, 24, 44, 38, 80, 52)
+  G.set("#5ba351"); lg.ellipse("fill", 64, 100, 46, 9)
+  G.set("#11261b"); lg.ellipse("fill", 80, 99, 10, 3.4)
+  G.set("#0f1d15"); lg.circle("fill", 44, 82, 19); G.set("#fbf6ea"); lg.circle("fill", 44, 82, 16)
+  G.set("#d8ceb4"); for _, d in ipairs({ { -6, -5 }, { 2, -7 }, { 8, -1 }, { -2, 1 }, { -8, 4 }, { 5, 7 }, { -2, 9 } }) do lg.circle("fill", 44 + d[1], 82 + d[2], 1.7) end
+  lg.pop()
+  love.window.setIcon(cv:newImageData())
+  return cv
+end
+
 function App.load()
   Save.load()
   G.load()
+  pcall(icon)
   Scene.load()
   Sfx.load()
   Sfx.apply()
