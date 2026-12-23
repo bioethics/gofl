@@ -47,12 +47,21 @@ function B.want(name)
   if not worker then
     worker = love.thread.newThread([[
       require("love.image")
+      local ffi = require("ffi")
       local ask, got = love.thread.getChannel("sheets.ask"), love.thread.getChannel("sheets.got")
       while true do
         local m = ask:demand()
         if not m.file then return end
         local ok, d = pcall(love.image.newImageData, m.file)
-        if ok then m.data = d else m.err = tostring(d) end
+        if ok then
+          local p, n = ffi.cast("uint8_t*", d:getFFIPointer()), d:getWidth() * d:getHeight() * 4
+          for i = 0, n - 4, 4 do                              -- colour times alpha, so edges filter cleanly
+            local a = p[i + 3]
+            if a == 0 then p[i], p[i + 1], p[i + 2] = 0, 0, 0
+            elseif a < 255 then p[i], p[i + 1], p[i + 2] = p[i] * a / 255, p[i + 1] * a / 255, p[i + 2] * a / 255 end
+          end
+          m.data = d
+        else m.err = tostring(d) end
         got:push(m)
       end]])
     worker:start()
@@ -64,7 +73,12 @@ function B.quit() if worker then ask:clear(); ask:push({}); worker:wait() end en
 function B.update(n) for _ = 1, n or 1 do local m = got:pop(); if not m then return end; receive(m) end end
 function B.ready(name) local sc = B.want(name); return sc.left == 0 end
 -- Stand and wait for a scene (screenshots, tests).
-function B.finish(name) local sc = B.want(name); sc.hurry = true; while sc.left > 0 do receive(got:demand()) end; for _, L in ipairs(sc) do L.age = 1 end end
+function B.finish(name) local sc = B.want(name); sc.hurry = true; 
+  while sc.left > 0 do
+    local m = got:demand(1)
+    if m then receive(m) elseif worker:getError() then error(worker:getError()) end
+  end
+  for _, L in ipairs(sc) do L.age = 1 end end
 
 function B.load()
   skyShader = lg.newShader([[
@@ -87,6 +101,8 @@ function B.load()
     extern vec3 tint; extern vec3 air; extern float night; extern float mist;
     vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) {
       vec4 p = Texel(t, uv);
+      if (p.a < 0.004) discard;
+      p.rgb /= p.a;
       float l = dot(p.rgb, vec3(0.3, 0.55, 0.15));
       vec3 q = mix(p.rgb, vec3(l), night * 0.45) * tint;
       return vec4(mix(q, air, mist), p.a) * c;
@@ -115,6 +131,14 @@ function B.stand(scene, kind, x, y, s, n, flip)
   if not k then return false end
   local q = k[n % #k + 1]
   lg.draw(B.verge.img, q[1], x, y, 0, s / 2 * (flip and -1 or 1), s / 2, q[2] / 2, q[3] - 6)
+  return true
+end
+-- A clipped hedge, w by h, about the origin. The painted one is 200 texels across.
+function B.topiary(scene, w, h, n)
+  local k = (B.verge.quads[scene] or B.verge.quads.links).cube
+  if not k then return false end
+  local q = k[n % #k + 1]
+  lg.setColor(1, 1, 1); lg.draw(B.verge.img, q[1], 0, 0, 0, w / 200, h / 200, q[2] / 2, q[3] - 6 - 108)
   return true
 end
 -- A cloud w wide and h tall, sitting on y.
@@ -302,9 +326,11 @@ function B.env(pal, t)
   gold, night = smooth(gold), smooth(night)
   local G1 = { h("#5f6f9c"), h("#a9889c"), h("#f0a880"), h("#ffc98a") }
   local N1 = { h("#0c1630"), h("#182c50"), h("#2c4c70"), h("#4a7088") }
-  for i = 1, 4 do e.sky[i] = mix(mix(e.sky[i], G1[i], gold * 0.8), N1[i], night) end
+  local V1, between = { h("#2c3160"), h("#5c4c80"), h("#a56c86"), h("#dc9a7c") }, 4 * night * (1 - night)
+  for i = 1, 4 do e.sky[i] = mix(mix(mix(e.sky[i], G1[i], gold * 0.8), N1[i], night), V1[i], between * 0.75) end
   local function hour(day, dusk, dark) return { lerp(lerp(1, dusk[1], gold), dark[1], night), lerp(lerp(1, dusk[2], gold), dark[2], night), lerp(lerp(1, dusk[3], gold), dark[3], night) } end
   e.tint = hour(1, { 1.04, 0.86, 0.72 }, { 0.42, 0.55, 0.78 })
+  e.tint[1], e.tint[2] = e.tint[1] + between * 0.1, e.tint[2] - between * 0.06
   e.near = hour(1, { 1, 0.9, 0.8 }, { 0.5, 0.62, 0.86 })      -- the turf stays brighter: somebody has to find the ball
   -- the light is painted from the right, so the sun keeps to that side: up from the horizon, over, and down again
   local day = t < 0.56 and t / 0.56 or (t - 0.56) / 0.44

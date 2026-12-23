@@ -148,6 +148,11 @@ class Strip:
         if cast:
             sh = _cast(self.h, self.z, dx, L, reach)
             self.shadow = np.minimum(self.shadow, 1 - (1 - sh) * cast)
+            from scipy.ndimage import gaussian_filter
+            self.shadow = gaussian_filter(self.shadow, (1.2, 1.2), mode=('nearest', 'wrap'))
+        from scipy.ndimage import gaussian_filter
+        self.lam = gaussian_filter(self.lam, (1.2, 1.2), mode=('nearest', 'wrap'))
+        self.slope = gaussian_filter(self.slope, (1.2, 1.2), mode=('nearest', 'wrap'))
         return self.lam
 
     def drop_shadow(self, u, t, r, length):
@@ -382,7 +387,7 @@ def _cast(h, z, dx, L, reach):
 @njit(cache=True)
 def _stamp(h, z, dx, i0, j0, r, tall, kind, seed, warp):
     R, C = h.shape
-    k = 1.9 if kind == 1 else 1.25
+    k = 2.1 if kind == 1 else 1.9                               # wide enough that the wobble never meets the edge of the stamp
     n = min(C // 2 - 1, int(r * k / dx) + 1)
     base = h[i0, j0]
     for i in range(R):

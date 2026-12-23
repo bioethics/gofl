@@ -464,7 +464,7 @@ def alps():
     out.append(dict(img=sky.finish(), p=0.03, top=0, sky=True, drift=16.0))
 
     def peaks(y1, y2, top, seed, tall, n, line, haze):
-        s = Strip(y1, y2, top, 1100, seed=seed)
+        s = Strip(y1, y2, top, 2600, seed=seed)
         pw = 1 / s.sm
         big = s.fbm(s.span / n, 3, 1, gain=0.4)
         rid = s.fbm(s.span / n / 1.5, 6, 2, mode='ridge', gain=0.46)
@@ -755,7 +755,7 @@ def coils():
     moon = (0.7, 0.5, -0.2)
 
     def peaks(y1, y2, top, seed, tall, n, haze, p):
-        s = Strip(y1, y2, top, 1000, seed=seed)
+        s = Strip(y1, y2, top, 2600, seed=seed)
         pw = 1 / s.sm
         big = s.fbm(s.span / n, 3, 1, gain=0.4)
         s.h = ((smooth(big, -0.4, 0.5) * 0.5 + s.fbm(s.span / n / 1.5, 6, 2, mode='ridge', gain=0.46) * 0.7 * smooth(big, -0.5, 0.3)) * tall * pw * smooth(s.T, 0, 0.55)).astype(np.float32)
@@ -817,7 +817,7 @@ def crystal(ramp, sd):
 
 
 def toadstool(d, k):
-    for x, h, w in ((22, 40, 17), (44, 58, 22), (62, 30, 13)):
+    for x, h, w in ((22, 38, 16), (44, 50, 21), (62, 30, 13)):
         d.polygon([((x - 3) * k, 70 * k), ((x - 2) * k, (70 - h) * k), ((x + 2) * k, (70 - h) * k), ((x + 3.4) * k, 70 * k)], fill='#d8b48a')
         d.pieslice([(x - w) * k, (70 - h - w * 0.8) * k, (x + w) * k, (70 - h + w * 0.8) * k], 180, 360, fill='#c0713a')
         d.pieslice([(x - w * 0.3) * k, (70 - h - w * 0.8) * k, (x + w) * k, (70 - h + w * 0.7) * k], 270, 360, fill='#f0ae5c')
@@ -848,7 +848,9 @@ def cavern():
             s.light(glow, cast=0.8, reach=200)
             v = lit(s, 0.12, 0.07, size=120 * pw)
             v = v * (0.62 + 0.38 * s.T)                         # darker the nearer it comes
-            c = tones(v * (0.9 if roof else 1), CAVE)
+            if roof:                                            # the ceiling keeps its voice down
+                v = 0.3 + (v - 0.34) * smooth(s.h, amp * 0.4 * pw, amp * 0.9 * pw) * 0.6 + (v - 0.34) * 0.3 + s.T * 0.12
+            c = tones(v, CAVE)
             if roof:
                 s.print(c, haze, hazec)
             else:
@@ -955,7 +957,7 @@ def charts():
     ink, paper = rgb('#2f271c'), rgb('#f1e7cf')
 
     def plate(y1, y2, top, seed, p, n, amp, ridge, wash, haze, line, sea=False):
-        s = Strip(y1, y2, top, 1000, seed=seed)
+        s = Strip(y1, y2, top, 1800, seed=seed)
         pw = 1 / s.sm
         big = s.fbm(s.span / n, 4, 1, gain=0.42)
         s.h = big * amp * pw
@@ -1230,14 +1232,29 @@ GORSE = inks('#3a5a38', '#7f8c3c', '#d3b13a', '#f8e272')
 
 
 def rocks(ramp):
-    def f(im, al, dp, x, y, S, seed):
-        r = np.random.default_rng(seed)
-        for q in range(3):
-            n, R_ = 6, S * (0.2 + 0.14 * r.random())
-            cx, cy = x + (q - 1) * S * 0.3, y - R_ * 0.45
-            a = r.random(n) * 6.283
-            _blobs(im, al, dp, cx + np.cos(a) * R_ * 0.42, cy + np.sin(a) * R_ * 0.26, R_ * (0.5 + 0.22 * r.random(n)), r.random(n) * R_ * 0.2, 0.5 - q * 0.01, ramp, int(seed + q), 0.0, cx, cy, R_, -0.05)
-    return f
+    """Three boulders, cut in facets and lit from the right."""
+    hx = lambda v: tuple(int(q * 255) for q in tones(np.array([[v]], np.float32), ramp)[0, 0])
+
+    def paint(seed):
+        def f(d, k):
+            r = np.random.default_rng(seed)
+            for cx, R_ in sorted(((30 + r.random() * 8, 15 + 9 * r.random()), (62 + r.random() * 10, 19 + 9 * r.random()), (98 + r.random() * 8, 10 + 8 * r.random())), key=lambda q: -q[1]):
+                n = 8
+                a = np.sort(np.linspace(0, math.pi, n) + (r.random(n) - 0.5) * 0.2)
+                a[0], a[-1] = 0, math.pi
+                q = [(cx + math.cos(t) * R_ * (1.1 + 0.14 * r.random()), 60 - math.sin(t) * R_ * (1.15 + 0.3 * r.random())) for t in a]
+                mid = [(cx + math.cos(t) * R_ * 0.5 + R_ * 0.02, 60 - math.sin(t) * R_ * 0.72 - R_ * 0.12) for t in np.linspace(0.1, math.pi - 0.1, 4)]
+                P = lambda pts: [(x * k, y * k) for x, y in pts]
+                d.polygon(P(q), fill=hx(0.3))
+                for i in range(n - 1):
+                    m = mid[min(3, int(i / (n - 1) * 4))]
+                    t = (a[i] + a[i + 1]) / 2
+                    d.polygon(P([q[i], q[i + 1], m]), fill=hx(0.42 + math.cos(t - 0.8) * 0.42 + r.random() * 0.1))
+                    if i and int((i - 1) / (n - 1) * 4) != int(i / (n - 1) * 4):
+                        d.polygon(P([q[i], m, mid[max(0, int((i - 1) / (n - 1) * 4))]]), fill=hx(0.42 + math.cos(t - 0.8) * 0.36))
+                d.polygon(P([mid[0], mid[1], mid[2], mid[3], (cx - R_ * 0.5, 60), (cx + R_ * 0.55, 60)]), fill=hx(0.4)); d.polygon(P([mid[0], mid[1], (cx + R_ * 0.2, 60), (cx + R_ * 0.8, 60)]), fill=hx(0.56))
+        return f
+    return drawn(paint, 124, 60)
 
 
 def drawn(paint, w, h):
@@ -1256,13 +1273,39 @@ def grown(kind, ramp, trunk='#4a3a2c'):
     return lambda im, al, dp, x, y, S, seed: g(im, al, dp, x, y, S, 0.5, seed, ramp, rgb(trunk), 0.0)
 
 
+def topiary(ramp):
+    """A clipped cube of hedge, 100 across in a 108 frame. Its outline stays true, because balls bounce off it."""
+    from engine import _blobs, perlin
+
+    def f(im, al, dp, x, y, S, seed):
+        r = np.random.default_rng(seed)
+        n, side = 5, S * 100 / 108
+        cx, cy = x, y - S / 2
+        g = (np.arange(n) + 0.5) / n - 0.5
+        gx, gy = np.meshgrid(g, g)
+        gx, gy = [(q + (r.random(q.shape) - 0.5) * 0.12).ravel() for q in (gx, gy)]
+        far = np.maximum(abs(gx), abs(gy))
+        br = side * (0.15 + 0.05 * r.random(n * n))
+        bz = side * 0.09 * r.random(n * n)
+        _blobs(im, al, dp, cx + gx * side, cy + gy * side, br, bz, 0.5, ramp, seed, 0.26, cx, cy, side * 0.42, -0.02)
+        bare = al < 0.5
+        im[bare], al[bare] = ramp[0], 1
+        for i in range(al.shape[0]):
+            v = abs(i - cy) / (side / 2)
+            u = np.abs(np.arange(al.shape[1]) - cx) / (side / 2)
+            k = np.maximum(np.maximum(u, v), (u + v) / 1.86)
+            wob = np.array([perlin(j * 26 / side, i * 26 / side, 1 << 20, seed + 5) for j in range(al.shape[1])]) if v < 1.08 else 0
+            al[i] = np.where(k + wob * 0.07 < 1.0, al[i], 0)
+    return f
+
+
 ASHY = inks('#1d1220', '#36202e', '#5c333a', '#99503e')
 # scene: kind → painter, height in virtual px
 VERGE = dict(
-    links=dict(round=(grown('round', WOOD), 104), poplar=(grown('poplar', WOOD), 132), gorse=(grown('bush', GORSE), 46)),
+    links=dict(cube=(topiary(WOOD), 108), round=(grown('round', WOOD), 104), poplar=(grown('poplar', WOOD), 132), gorse=(grown('bush', GORSE), 46)),
     mesas=dict(saguaro=(grown('cactus', SAGUARO), 86), stones=(rocks(ROCK), 52)),
-    downs=dict(round=(grown('round', HEDGE), 104), blossom=(grown('round', BLOSSOM, '#6b4a44'), 98), gorse=(grown('bush', GORSE), 46)),
-    willows=dict(willow=(grown('willow', WILL), 124), round=(grown('round', WOLD), 104)),
+    downs=dict(cube=(topiary(HEDGE), 108), round=(grown('round', HEDGE), 104), blossom=(grown('round', BLOSSOM, '#6b4a44'), 98), gorse=(grown('bush', GORSE), 46)),
+    willows=dict(cube=(topiary(WOLD), 108), willow=(grown('willow', WILL), 124), round=(grown('round', WOLD), 104)),
     alps=dict(pine=(grown('pine', FIR), 124), stones=(rocks(CRAG), 52)),
     domes=dict(stones=(rocks(RUST), 54)),
     ruin=dict(dead=(drawn(lambda sd: snag_(sd), 110, 120), 100), stones=(rocks(ASHY), 50)),
@@ -1296,7 +1339,7 @@ def verge(scale=2):
     rows, W, out = [], 2560, {}
     for sc, kinds in VERGE.items():
         for kind, (f, tall) in kinds.items():
-            h, w = int(tall * 1.3) * scale, int(max(tall * 1.3, 64)) * scale
+            h, w = int(tall * 1.3) * scale, int(max(tall * (2.4 if tall < 60 else 1.3), 64)) * scale
             strip = np.zeros((h, W, 4), np.float32)
             quads = []
             for q in range(4):
@@ -1325,6 +1368,11 @@ def verge(scale=2):
         c = (im * al[..., None]).reshape(h, SS, w, SS, 3).mean((1, 3)) / np.maximum(a, 1e-4)[..., None]
         clouds.append(np.dstack([c, a]))
     rows.append((np.concatenate(clouds, 1), 'clouds', 'cloud', [(q * 440, 0, 440, 150) for q in range(4)]))
+    # let each picture's colour run out under its transparent edge, so filtering finds no black there
+    from scipy.ndimage import distance_transform_edt
+    for img, *_ in rows:
+        i, j = distance_transform_edt(img[..., 3] < 0.02, return_distances=False, return_indices=True)
+        img[..., :3] = img[i, j, :3]
     # tallest first, shelf by shelf
     rows.sort(key=lambda r: -r[0].shape[0])
     x = y = tall = 0

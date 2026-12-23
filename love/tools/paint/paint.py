@@ -16,7 +16,8 @@ ROOT = os.path.abspath(os.path.join(HERE, '../..'))
 def save(img, path, flat=True):
     """Trim to a palette where that costs nothing visible; keep alpha smooth."""
     a = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
-    a[a[..., 3] == 0] = 0
+    if flat:
+        a[a[..., 3] == 0] = 0
     im = Image.fromarray(a, 'RGBA')
     q = im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
     err = np.abs(np.asarray(q.convert('RGBA'), np.int16) - a).mean()

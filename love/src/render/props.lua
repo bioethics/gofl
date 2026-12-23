@@ -2,6 +2,7 @@
 -- Also used by the editor's palette and the Driving Range signs.
 local G = require("src.gfx")
 local U = require("src.util")
+local Backdrop = require("src.render.backdrop")
 local lg = love.graphics
 local floor, sin, cos, max, min, abs, pi = math.floor, math.sin, math.cos, math.max, math.min, math.abs, math.pi
 local hash, shade, mix, hex = U.hash, U.shade, U.mix, U.hex
@@ -69,6 +70,7 @@ D["block"] = function(o, t, world, pal)
     G.set(shade(c, -0.16)); G.lozenge(0, 0, min(w, h) * 0.17)
     return
   end
+  if min(w, h) / max(w, h) > 0.6 and Backdrop.topiary(pal and pal.scene, w, h, floor((o.x or 0) / 40)) then return end
   G.set(shade(c, -0.35)); lg.rectangle("fill", -w / 2, -h / 2, w, h, 7)
   local n = max(2, floor(w / 13))
   for i = 0, n do local x = -w / 2 + 6 + i * (w - 12) / n; G.set(shade(c, -0.35)); lg.circle("fill", x, h / 2 - 4, 6.5); lg.circle("fill", x, -h / 2 + 5, 6.5) end
