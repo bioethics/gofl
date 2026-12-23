@@ -205,7 +205,7 @@ function S:updateCamera(dt)
     ty = min(ty, w.geo.teeY - G.h * 0.32 / tz + 40)
   else
     local h = max(0, floorY - y)
-    tz = zoomOn and clamp((G.h - 90) / (h * 1.12 + 420), 0.46, 1) or 1
+    tz = zoomOn and clamp((G.h - 90) / (h * 1.12 + 420), 0.46, w.ball.resting and 1.14 or 1) or 1
     if self.aim then tz = min(tz, zoomOn and lerp(1, 0.66, self.aim.over or 0) or 1) end
     local ahead = G.w * 0.14 / tz
     tx = x + ahead + clamp(vx * 13, -260, 300)

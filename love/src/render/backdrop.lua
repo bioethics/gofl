@@ -206,7 +206,7 @@ function S.downs(v)
     G.set("#6a4a44"); lg.polygon("fill", x - 19, y - 49, x + 7, y - 49, x - 6, y - 92)
     G.set(v.lit or shade(c, -0.5)); lg.rectangle("fill", x - 9, y - 38, 6, 11, 3); for k = 0, 2 do lg.rectangle("fill", x + 12 + k * 13, y - 19, 5, 11, 2.5) end
   end)
-  treesOn(v, 0.34, v.hz + 100, h3, 96, 33, 0.52, 50, "round", mix(f3, U.hex("#f0b8b0"), 0.55), mix(shade(f3, -0.15), U.hex("#c88890"), 0.4))
+  treesOn(v, 0.34, v.hz + 100, h3, 96, 33, 0.52, 50, "round", U.hex("#e3b9ae"), U.hex("#b98f8c"))
   treesOn(v, 0.34, v.hz + 100, h3, 130, 37, 0.4, 44, "round", mix(f3, f2, 0.5), shade(f3, -0.15))
   ridge(v, 0.34, v.hz + 100, f3, h3)
   cells(v, 0.34, 74, 20, function(sx, i, wx)            -- sheep
@@ -265,8 +265,8 @@ end
 
 function S.domes(v)
   local f1, f2, f3 = v.far[1], v.far[2], v.far[3]
-  G.set("#f0d0a8", 0.9); lg.circle("fill", v.w * 0.72 - v.cx * 0.004 % v.w, v.h * 0.16, 17); G.set(mix(v.sky2, U.hex("#f0d0a8"), 0.55)); lg.circle("fill", v.w * 0.72 - v.cx * 0.004 % v.w + 6, v.h * 0.16 + 3, 13)
-  G.set("#e6b890", 0.8); lg.circle("fill", v.w * 0.84 - v.cx * 0.003 % v.w, v.h * 0.27, 7)
+  G.set("#f0d0a8", 0.9); lg.circle("fill", v.w * 0.3 - v.cx * 0.004 % (v.w * 0.3), v.h * 0.16, 17); G.set(mix(v.sky2, U.hex("#f0d0a8"), 0.55)); lg.circle("fill", v.w * 0.3 - v.cx * 0.004 % (v.w * 0.3) + 6, v.h * 0.16 + 3, 13)
+  G.set("#e6b890", 0.8); lg.circle("fill", v.w * 0.42 - v.cx * 0.003 % (v.w * 0.3), v.h * 0.27, 7)
   local peak = function(x)                               -- one enormous shield volcano, repeated politely
     local u = (x % 1800) / 1800 - 0.5
     local k = max(0, 1 - abs(u) * 2.6)
@@ -344,21 +344,24 @@ end
 
 function S.coils(v)
   local f1, f2, f3 = v.far[1], v.far[2], v.far[3]
-  for k = 0, 2 do                                        -- aurora
+  lg.setBlendMode("add")                                  -- aurora: bright just above the hem, feathered both ways
+  for k = 0, 2 do
     local c = U.hex(({ "#4fd0b0", "#58a8e8", "#a070e0" })[k + 1])
-    lg.setBlendMode("add")
-    local n = 0
-    for i = 0, floor(v.w / 14) + 1 do
-      local x = i * 14
-      local u = (x + v.cx * 0.02) * 0.004 + k * 2
-      local y = v.h * (0.16 + k * 0.07) + sin(u * 1.7 + v.t * 0.1) * 34 + sin(u * 4.1 - v.t * 0.07) * 12
-      local tall = 70 + noise(u * 3 + v.t * 0.12, k) * 90
-      n = n + 1; verts[n] = { x, y, 0, 0, c[1], c[2], c[3], 0.2 * (0.35 + noise(u * 6, k + 4)) }
-      n = n + 1; verts[n] = { x, y - tall, 0, 0, c[1], c[2], c[3], 0 }
+    for part = 0, 1 do
+      local n = 0
+      for i = 0, floor(v.w / 14) + 1 do
+        local x = i * 14
+        local u = (x + v.cx * 0.02) * 0.004 + k * 2
+        local y = v.h * (0.13 + k * 0.06) + sin(u * 1.7 + v.t * 0.1) * 30 + sin(u * 4.1 - v.t * 0.07) * 10
+        local tall = 80 + noise(u * 3 + v.t * 0.12, k) * 100
+        local a = 0.26 * (0.25 + noise(u * 7, k + 4))
+        n = n + 1; verts[n] = { x, y, 0, 0, c[1], c[2], c[3], a }
+        n = n + 1; verts[n] = { x, part == 0 and y - tall or y + 74, 0, 0, c[1], c[2], c[3], 0 }
+      end
+      strip:setVertices(verts, 1, n); strip:setDrawRange(1, n); lg.setColor(1, 1, 1); lg.draw(strip)
     end
-    strip:setVertices(verts, 1, n); strip:setDrawRange(1, n); lg.setColor(1, 1, 1); lg.draw(strip)
-    lg.setBlendMode("alpha")
   end
+  lg.setBlendMode("alpha")
   ridge(v, 0.06, v.hz + 12, f1, function(x) return abs(noise(x * 0.005, 3) - 0.5) * 190 + 20 end)
   local h2 = hills(0.0022, 80, 7)
   ridge(v, 0.14, v.hz + 44, f2, h2)
@@ -392,7 +395,7 @@ function S.cavern(v)
     ridge(v, p, base, c, f)
   end
   local glow = mix(f1, U.hex("#c98a4a"), 0.35)
-  G.set(glow, 0.35); lg.ellipse("fill", v.w * 0.5, v.hz - 30, v.w * 0.62, 150); lg.ellipse("fill", v.w * 0.5, v.hz - 20, v.w * 0.42, 90)
+  for k = 0, 13 do local q = 1 - k / 14; G.set(glow, 0.075); lg.ellipse("fill", v.w * 0.5, v.hz - 20, v.w * 0.72 * q, 190 * q, 64) end
   fangs(0.05, v.hz + 40, 210, 0.009, 3, f1, 40)
   fangs(0.13, v.hz + 70, 220, 0.0075, 9, f2, 18)
   cells(v, 0.3, 240, 80, function(sx, i)                  -- crystals and a few luminous toadstools
@@ -470,11 +473,9 @@ function S.wall(v)
 end
 
 function S.concrete(v)                                     -- cut paper, more or less after Oiticica
-  local cs = { "#ffc84a", "#f2673f", "#d8406a", "#ff9350", "#13a08a", "#2456c8", "#f8e6c0", "#7b3ff2" }
-  local function pick(i, s) return U.hex(cs[floor(hash(i, s) * #cs) + 1]) end
   cells(v, 0.05, 300, 320, function(sx, i)
     local x, y, r, k = sx + hash(i, 1) * 120, v.hz - 60 - hash(i, 2) * 260, 60 + hash(i, 3) * 110, hash(i, 4)
-    G.set(mix(pick(i, 5), v.sky2, 0.55))
+    G.set(U.hex(({ "#ffc84a", "#ff8a4e", "#f8e6c0", "#f77a56", "#ffd98a" })[floor(hash(i, 5) * 5) + 1]))
     if k < 0.3 then lg.arc("fill", x, y, r, 0, math.pi, 40)
     elseif k < 0.55 then lg.push(); lg.translate(x, y); lg.rotate(math.rad(({ 0, 15, 45, -15 })[floor(hash(i, 6) * 4) + 1])); lg.rectangle("fill", -r * 0.6, -r * 0.6, r * 1.2, r * 1.2); lg.pop()
     elseif k < 0.8 then lg.circle("fill", x, y, r * 0.7, 48)
@@ -482,7 +483,7 @@ function S.concrete(v)                                     -- cut paper, more or
   end)
   cells(v, 0.12, 380, 380, function(sx, i)
     local w, h = 180 + hash(i, 11) * 200, 90 + hash(i, 12) * 170
-    G.set(mix(pick(i, 13), v.far[2], 0.35))
+    G.set(U.hex(({ "#d8406a", "#ffc84a", "#2f56b8", "#1a937f", "#f8e6c0", "#b8305c" })[floor(hash(i, 13) * 6) + 1]))
     if hash(i, 14) < 0.5 then lg.polygon("fill", sx, v.hz + 60, sx + w, v.hz + 60, sx + w, v.hz + 60 - h)
     else lg.rectangle("fill", sx, v.hz + 60 - h, w * 0.6, h) end
   end)

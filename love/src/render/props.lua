@@ -57,8 +57,18 @@ end
 
 local D = {}
 
-D["block"] = function(o)                                -- topiary: clipped hedge
+-- The humble cube takes its material from where it finds itself.
+local masonry = { mesas = "#c9935c", domes = "#a85a3c", vault = "#7d87a0", cavern = "#7a6450", ruin = "#6a5148", coils = "#4c5c7c", wall = "#8a83ac", alps = "#8d999c", charts = "#d8c9a0", concrete = "#d9cfb6" }
+D["block"] = function(o, t, world, pal)
   local w, h, c = o.w, o.h, GREEN
+  local m = pal and masonry[pal.scene]
+  if m then
+    c = hex(m); plate(w, h, c, 3)
+    lg.setLineWidth(1.6); G.set(shade(c, -0.22)); lg.rectangle("line", -w / 2 + w * 0.14, -h / 2 + h * 0.14, w * 0.72, h * 0.72, 2)
+    G.set(shade(c, 0.22)); lg.line(-w / 2 + w * 0.14 + 1.5, h / 2 - h * 0.14 + 1.5, w / 2 - w * 0.14 + 1.5, h / 2 - h * 0.14 + 1.5, w / 2 - w * 0.14 + 1.5, -h / 2 + h * 0.14 + 1.5)
+    G.set(shade(c, -0.16)); G.lozenge(0, 0, min(w, h) * 0.17)
+    return
+  end
   G.set(shade(c, -0.35)); lg.rectangle("fill", -w / 2, -h / 2, w, h, 7)
   local n = max(2, floor(w / 13))
   for i = 0, n do local x = -w / 2 + 6 + i * (w - 12) / n; G.set(shade(c, -0.35)); lg.circle("fill", x, h / 2 - 4, 6.5); lg.circle("fill", x, -h / 2 + 5, 6.5) end
@@ -352,7 +362,7 @@ function P.draw(o, t, w, pal)
     G.set(BRASS, 0.55); lg.setLineWidth(2); lg.line(0, 0, o.hx - o.x, o.hy - o.y); lg.circle("fill", o.hx - o.x, o.hy - o.y, 5)
   end
   lg.rotate(o.a)
-  if D[d.id] then D[d.id](o, t, w)
+  if D[d.id] then D[d.id](o, t, w, pal)
   elseif d.verts then
     local c = rocks[d.rock] or pal and mix(hex(pal.soil[1]), hex(pal.far[3]), 0.2) or hex("#8a6a50")
     rock(o, c)

@@ -1,7 +1,7 @@
 // Converts the browser game's hand-authored content (levels.js, objects.js,
 // game-ui.js) into Lua data files, tidying it on the way:
 //   · terrain vertices land on a 20 px grid, objects on a 10 px one
-//   · angles land on 15° steps, and anything within 12° of upright IS upright
+//   · built things land on 30° steps (squares on 45°), rocks on 15°, and anything within 12° of upright IS upright
 //   · freehand scales become whole-grid sizes
 // Run from the repo root:  node love/tools/convert_levels.js
 const fs = require('fs'), path = require('path');
@@ -64,17 +64,17 @@ const topAt = (pts, x) => {
   return y;
 };
 
-function deg(a, sym) {
+function deg(a, sym, step = 15) {
   let d = (a || 0) * 180 / Math.PI;
   d = ((d % sym) + sym) % sym; if (d > sym / 2) d -= sym;
-  return Math.abs(d) <= 12 ? 0 : snap(d, 15);
+  return Math.abs(d) <= 12 ? 0 : snap(d, step);
 }
 const size = (v, g, min) => Math.max(min, snap(v, g));
 
 function object(o) {
   const d = DEF[o.defId], s = o.scale ?? 1;
   const r = { id: o.defId, x: snap(o.x, GO), y: snap(o.y, GO) };
-  const box = (id, gw, gh, sym) => { r.id = id; r.w = size(d.w * s, gw, 10); r.h = size(d.h * s, gh, 10); r.angle = deg(o.angle, sym || 180); };
+  const box = (id, gw, gh, sym) => { r.id = id; r.w = size(d.w * s, gw, 10); r.h = size(d.h * s, gh, 10); r.angle = deg(o.angle, sym || 180, r.w === r.h ? 45 : 30); };
   switch (o.defId) {
     case 'box-s': case 'box-l': box('plank', 20, 10); break;
     case 'wall': case 'tall-wall': box('wall', 10, 20); break;

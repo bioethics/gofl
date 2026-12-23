@@ -9,7 +9,7 @@ local function fresh()
                  ball = "classic" },
     stars = 0,
     stats = { holesSunk = 0, coursesCompleted = 0, earned = 0, shots = 0, longest = 0, balls = 0 },
-    achievements = {}, perks = {}, balls = {}, scores = {}, stud = {}, facts = 0,
+    achievements = {}, perks = {}, balls = {}, scores = {}, stud = {}, facts = 0, hints = {}, runs = {}, custom = {},
   }
 end
 

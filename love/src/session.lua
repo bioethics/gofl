@@ -34,9 +34,9 @@ S.exotics = { missile = { name = "Demolition missile", blurb = "Steer it. Whatev
 
 function S.reward(i) local a, b = 1, 2; for _ = 2, i do a, b = b, a + b end return a end
 
-function S.new(course, seed)
+function S.new(course, seed, run)
   local s = setmetatable({}, S)
-  s.course, s.seed = course, seed or math.random(1, 99999)
+  s.course, s.seed = course, run and run.seed or seed or math.random(1, 99999)
   s.level = course.make(s.seed)
   s.level.seed = s.level.seed or s.seed
   s.endless, s.unranked = course.endless, course.unranked
@@ -62,8 +62,45 @@ function S.new(course, seed)
   s.turf = U.copy(s.world.geo.raw)
   s.world:on(function(...) s:hear(...) end)
   A.watch(s)
-  s:teeOff()
+  if run then s:unpack(run) else s:teeOff() end
   return s
+end
+
+-- ── Leaving and coming back ─────────────────────────────────────────
+-- A run is saved every time a round closes, so quitting costs you at most the round in progress.
+local kept = { "lv", "price", "money", "rubies", "rubiesEver", "earned", "cargo", "sunk", "passed", "furthest", "round", "bought", "log", "sale", "exotic" }
+function S:pack()
+  local w = self.world
+  local r = { seed = self.seed, tee = w.geo.teeX, gone = {}, flat = {} }
+  for _, k in ipairs(kept) do r[k] = U.copy(self[k]) end
+  for i, c in ipairs(w.cups) do if c.gone then r.gone[i] = true end end
+  if self.reshaped then r.raw, r.roof = U.copy(self.turf), U.copy(w.geo.ceilingRaw) end
+  local alive = {}
+  for _, o in ipairs(w.objects) do alive[o.src] = true end
+  for _, src in ipairs(self.broken or {}) do alive[src] = true end
+  for i, src in ipairs(self.level.objects or {}) do if not alive[src] then r.flat[i] = true end end
+  return r
+end
+function S:unpack(r)
+  local w = self.world
+  for _, k in ipairs(kept) do self[k] = U.copy(r[k]) end
+  if r.raw then
+    w.geo.raw, self.turf, self.reshaped = U.copy(r.raw), U.copy(r.raw), true
+    if r.roof then w.geo.ceilingRaw = U.copy(r.roof) end
+  end
+  for i, src in ipairs(self.level.objects or {}) do
+    if r.flat[i] then for _, o in ipairs(w.objects) do if o.src == src then w:removeObject(o); break end end end
+  end
+  w.geo:finish(r.tee)
+  for i in pairs(r.gone) do w.cups[i].gone = true end
+  self:teeOff()
+  self.round = r.round
+  self.tally.round = r.round
+  self.result = { kind = "back", total = 0, lines = {} }     -- straight to the shop, where you left off
+end
+function S:keepRun()
+  if self.unranked or self.endless then return end
+  Save.data.runs[self.course.id] = not (self.result and self.result.finished) and self:pack() or nil
 end
 
 function S:loadout()
@@ -102,7 +139,7 @@ function S:hear(e, a, b)
     Save.data.stats.shots = Save.data.stats.shots + 1
   elseif e == "glass" then self.broken[#self.broken + 1] = a.src
   elseif e == "vehicleDone" then
-    if a == "missile" then self.turf = U.copy(w.geo.raw) end
+    if a == "missile" then self.turf, self.reshaped = U.copy(w.geo.raw), true end
     self.startX = w.ball.x
   elseif e == "sunk" then self:pay(a)
   end
@@ -191,6 +228,7 @@ function S:close()
   self.result = r
   if r.finished then self:finish(r) end
   self:restock()
+  self:keepRun()
   if not self.endless then Save.write() end
 end
 

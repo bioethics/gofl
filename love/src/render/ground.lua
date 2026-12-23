@@ -3,7 +3,7 @@ local G = require("src.gfx")
 local U = require("src.util")
 local T = require("src.tuning")
 local lg = love.graphics
-local floor, max, min, abs, sin, sqrt = math.floor, math.max, math.min, math.abs, math.sin, math.sqrt
+local floor, max, min, abs, sin, cos, sqrt = math.floor, math.max, math.min, math.abs, math.sin, math.cos, math.sqrt
 local hash = U.hash
 
 local R = {}
@@ -38,9 +38,9 @@ function R.load()
     #endif]])
   turfShader = lg.newShader([[
     extern vec3 tint; extern vec3 edge; extern float time; extern vec3 stripe;
-    attribute float Kind;
     varying float kind;
     #ifdef VERTEX
+    attribute float Kind;
     vec4 position(mat4 m, vec4 p) { kind = Kind; return m * p; }
     #endif
     #ifdef PIXEL
@@ -320,6 +320,7 @@ end
 
 local kinds = { water = 0, sand = 1, lava = 2, void = 3, ink = 4 }
 function R:liquids(view, t, tint, env)
+  if self.version ~= self.w.geo.segs then self:rebuild() end
   lg.setShader(liquidShader)
   liquidShader:send("time", t); liquidShader:send("tint", tint)
   for _, l in ipairs(self.w.liquids) do
@@ -356,6 +357,40 @@ function R:soil(view, tint, alpha)
   soilShader:send("tint", tint); soilShader:send("flatness", 1)
 end
 
+-- What the greenkeepers never found.
+local buried = {
+  function() for k = 0, 22 do local a, r = k * 0.42, 3 + k * 0.62; lg.circle("line", cos(a) * r, sin(a) * r, 1.5 + k * 0.13) end end,          -- ammonite
+  function() lg.circle("fill", 0, 0, 8); end,                                                                                               -- somebody's ball
+  function() lg.rectangle("fill", -14, -2.5, 28, 5); for _, x in ipairs({ -14, 14 }) do lg.circle("fill", x, -3.5, 4.5); lg.circle("fill", x, 3.5, 4.5) end end, -- bone
+  function() lg.polygon("fill", -10, -16, 1, -16, 2, 2, 15, 6, 17, 12, -10, 12); lg.rectangle("fill", -10, 13.5, 27, 3) end,                  -- one boot
+  function() lg.circle("line", 0, 0, 12); lg.circle("line", 0, 0, 9.5); lg.line(0, 0, 0, -7); lg.line(0, 0, 5, 2); lg.rectangle("fill", -2, -17, 4, 5) end, -- pocket watch, stopped
+  function() lg.ellipse("fill", 0, 2, 15, 11); lg.polygon("fill", 12, 2, 25, -7, 26, -3, 13, 10); lg.setLineWidth(3); lg.arc("line", "open", -14, 1, 8, 1.4, 4.9, 12); lg.rectangle("fill", -7, -11, 14, 3); lg.circle("fill", 0, -13, 2.6) end, -- teapot
+  function() lg.rectangle("fill", -17, -9, 34, 19, 2); lg.arc("fill", 0, -9, 17, math.pi, math.pi * 2, 16) end,                              -- chest
+  function() lg.setLineWidth(3.4); lg.line(-30, -14, 16, 9); lg.polygon("fill", 13, 4, 25, 11, 20, 19, 10, 13) end,                          -- a five iron, thrown
+  function() lg.ellipse("fill", 0, 0, 15, 11); lg.polygon("fill", 10, -7, 25, -3, 25, 4, 10, 8) end,                                         -- skull of something with a beak
+  function() lg.polygon("fill", -4, -16, 4, -16, 5, -6, 8, -2, 8, 16, -8, 16, -8, -2, -5, -6) end,                                          -- ginger beer, empty
+}
+function R:hoard(view, tint)
+  local c = U.hex(self.pal.soil[2])
+  local lum = U.luma(U.hex(self.pal.soil[1]))
+  for i = floor(view.x1 / 430) - 1, floor(view.x2 / 430) + 1 do
+    if hash(i, 71) < 0.7 then
+      local x = i * 430 + hash(i, 72) * 380
+      local g = self.w.geo:groundY(x)
+      local y = g + 74 + hash(i, 73) * 190
+      local clear = g < math.huge
+      for _, k in ipairs({ -40, 40 }) do if self.w.geo:groundY(x + k) > y - 40 then clear = false end end
+      if clear then
+        lg.push(); lg.translate(x, y); lg.rotate((hash(i, 74) - 0.5) * 2); lg.scale(1.15)
+        local k = U.mix(U.hex(self.pal.soil[1]), c, lum > 0.62 and 0.55 or 0.5)
+        lg.setColor(k[1] * tint[1], k[2] * tint[2], k[3] * tint[3]); lg.setLineWidth(1.6)
+        buried[floor(hash(i, 75) * #buried) + 1]()
+        lg.pop()
+      end
+    end
+  end
+end
+
 function R:draw(view, t, tint, wind)
   local geo = self.w.geo
   if self.version ~= geo.segs then self:rebuild() end
@@ -377,6 +412,8 @@ function R:draw(view, t, tint, wind)
   soilShader:send("top", 640)
   lg.setColor(1, 1, 1)
   lg.rectangle("fill", view.x1 - 10, view.y1 - 10, view.x2 - view.x1 + 20, view.y2 - view.y1 + 20)
+  lg.setShader()
+  if not self.w.level.vertical then self:hoard(view, tint) end
   lg.setStencilTest()
 
   for _, q in ipairs(self.isle) do

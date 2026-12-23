@@ -4,6 +4,7 @@ return function(App, file, args)
   local env = setmetatable({ App = App, args = args }, { __index = _G })
   local dir = os.getenv("SHOTS") or "/tmp"
   local G = require("src.gfx")
+  love.errorhandler = function(m) io.stderr:write("CRASH " .. debug.traceback(tostring(m), 2) .. "\n"); os.exit(1) end
   love.timer.getDelta = function() return 1 / 60 end
   local mx, my = 0, 0
   love.mouse.getPosition = function() return mx, my end
@@ -21,10 +22,11 @@ return function(App, file, args)
   function env.move(x, y) local ox, oy = mx, my; mx, my = x * G.scale, y * G.scale; love.mousemoved(mx, my, mx - ox, my - oy, false) end
   function env.press(x, y, b) env.move(x, y); held[b or 1] = true; love.mousepressed(mx, my, b or 1, false, 1) end
   function env.release(x, y, b) env.move(x or mx / G.scale, y or my / G.scale); held[b or 1] = false; love.mousereleased(mx, my, b or 1, false, 1) end
-  function env.click(x, y, b) env.press(x, y, b); env.wait(2); env.release(x, y, b); env.wait(2) end
+  function env.click(x, y, b) env.press(x, y, b); env.frame(); env.release(x, y, b); env.frame() end
+  function env.frame(n) for _ = 1, n or 1 do coroutine.yield("draw") end end
   function env.down(k) keys[k] = true; love.keypressed(k, k, false) end
   function env.up(k) keys[k] = nil; love.keyreleased(k, k) end
-  function env.key(k) env.down(k); env.wait(1); env.up(k); env.wait(1) end
+  function env.key(k) env.down(k); env.wait(1); env.up(k); env.frame(1) end
   function env.type(s) for c in s:gmatch(".") do love.textinput(c) end end
   local f = assert(loadfile(file)); setfenv(f, env)
   local co = coroutine.create(f)

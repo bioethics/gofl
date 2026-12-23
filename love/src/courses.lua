@@ -5,7 +5,7 @@ local C = { list = {}, by = {} }
 
 -- sky: top, middle, horizon · far: three ranges of hills, furthest first · turf: the two mown stripes
 C.palettes = {
-  links = { sky = { "#5f9ea6", "#b4cfb0", "#f7e6b8" }, sun = "#fff4d0", far = { "#9dbba0", "#6f9c7a", "#447a58" }, turf = { "#569a4e", "#4a8c46" },
+  links = { sky = { "#5f9ea6", "#b4cfb0", "#f7e6b8" }, sun = "#fff4d0", far = { "#9dbba0", "#6f9c7a", "#447a58" }, turf = { "#5ba351", "#478843" },
     edge = "#b4d67c", rough = "#2f7040", soil = { "#86603b", "#4b3423" }, ink = "#1d3326", accent = "#b8352c", scene = "links" },
   desert = { sky = { "#2f8792", "#e8cf98", "#f8b872" }, sun = "#fff2c8", far = { "#e2a06c", "#c87850", "#a05a3e" }, turf = { "#e3b66e", "#d8a85f" },
     edge = "#fae0a6", rough = "#7f8a42", soil = { "#c07f48", "#74412a" }, ink = "#4a2418", accent = "#1f7f86", scene = "mesas" },
@@ -13,9 +13,9 @@ C.palettes = {
     edge = "#c9b26a", rough = "#2f5d4c", soil = { "#5a6681", "#29314a" }, ink = "#0d121d", accent = "#d1a94a", scene = "vault", dark = true, still = true },
   spire = { sky = { "#6f84c8", "#c3b4dc", "#f6d2ba" }, sun = "#fff0dc", far = { "#a9a2cc", "#8480b4", "#5f5c94" }, turf = { "#6a9478", "#5e876c" },
     edge = "#e4d3a0", rough = "#456a58", soil = { "#54507c", "#2c2a48" }, ink = "#231f3f", accent = "#c8553d", scene = "wall" },
-  hills = { sky = { "#6fa9d0", "#c5dccd", "#faeec6" }, sun = "#fffbe6", far = { "#a9c4a8", "#86ad78", "#5f9150" }, turf = { "#83b455", "#76a64c" },
+  hills = { sky = { "#6fa9d0", "#c5dccd", "#faeec6" }, sun = "#fffbe6", far = { "#a9c4a8", "#86ad78", "#5f9150" }, turf = { "#8abd59", "#70a048" },
     edge = "#d4e68a", rough = "#4f8a3c", soil = { "#96683e", "#553823" }, ink = "#2a3d20", accent = "#c4472f", scene = "downs" },
-  ponds = { sky = { "#4b8fa0", "#a3cfc0", "#eef0cc" }, sun = "#fffce8", far = { "#93bba8", "#659c85", "#3c7864" }, turf = { "#4c9a68", "#418b5c" },
+  ponds = { sky = { "#4b8fa0", "#a3cfc0", "#eef0cc" }, sun = "#fffce8", far = { "#93bba8", "#659c85", "#3c7864" }, turf = { "#50a26c", "#3e8658" },
     edge = "#a8d98a", rough = "#2a6b4f", soil = { "#6c6340", "#37382b" }, ink = "#14342f", accent = "#d8703a", scene = "willows" },
   polarity = { sky = { "#080f22", "#162a50", "#3f6890" }, sun = "#d8ecff", far = { "#1f3a5e", "#182d4b", "#101f36" }, turf = { "#3f6e94", "#376387" },
     edge = "#8fd0ee", rough = "#27506e", soil = { "#2c3650", "#131826" }, ink = "#060b16", accent = "#e0508a", scene = "coils", dark = true, still = true, stars = true },
@@ -27,7 +27,7 @@ C.palettes = {
     edge = "#ffa356", rough = "#5c4a2a", soil = { "#46342e", "#1a1212" }, ink = "#12080f", accent = "#ff7a3a", scene = "ruin", dark = true, still = true, stars = true },
   windward = { sky = { "#5d7f96", "#a5bcc5", "#ece8da" }, sun = "#ffffff", far = { "#a3b4ba", "#7d929b", "#5b707a" }, turf = { "#7c8f6c", "#70835f" },
     edge = "#e6eeea", rough = "#8a7347", soil = { "#6c7675", "#363f43" }, ink = "#1c262b", accent = "#c25a34", scene = "alps" },
-  tropicalia = { sky = { "#ffb52e", "#ff9350", "#ff7a62" }, sun = "#fff1c0", far = { "#ffc84a", "#f2673f", "#d8406a" }, turf = { "#35ab53", "#2c9b49" },
+  tropicalia = { sky = { "#ffb52e", "#ff9350", "#ff7a62" }, sun = "#fff1c0", far = { "#ffc84a", "#f2673f", "#d8406a" }, turf = { "#38b457", "#269044" },
     edge = "#c8e86a", rough = "#1c7a44", soil = { "#f3e6c2", "#dcc791" }, ink = "#231318", accent = "#2456c8", scene = "concrete", still = true },
   cartography = { sky = { "#efe6d0", "#f3ecda", "#f7f1e2" }, sun = "#d9b65a", far = { "#e3d7ba", "#d9cba8", "#cdbc94" }, turf = { "#cdbb8c", "#c3b080" },
     edge = "#2a241c", rough = "#4a4032", soil = { "#e9dfc6", "#d3c4a0" }, ink = "#2a241c", accent = "#b0402c", scene = "charts", still = true },

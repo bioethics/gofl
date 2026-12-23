@@ -14,7 +14,7 @@ function U.snap(v, g) return floor(v / g + 0.5) * g end
 function U.smooth(t) t = U.clamp(t, 0, 1); return t * t * (3 - 2 * t) end
 function U.len(x, y) return sqrt(x * x + y * y) end
 -- Exponential approach that behaves the same at any frame rate. k = share closed per 1/60 s.
-function U.approach(a, b, k, dt) return a + (b - a) * (1 - (1 - k) ^ (dt * 60)) end
+function U.approach(a, b, k, dt) return a + (b - a) * (1 - (1 - k) ^ ((dt or 1 / 60) * 60)) end
 -- Signed shortest turn from angle a to angle b.
 function U.turn(a, b) local d = (b - a) % (math.pi * 2); if d > math.pi then d = d - math.pi * 2 end return d end
 
