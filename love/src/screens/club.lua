@@ -28,7 +28,9 @@ function S.enter(a)
   for _, c in ipairs(C.list) do cards[#cards + 1] = c end
   cards[#cards + 1] = C.range
   if title then
-    world = World.new(C.by.classic.make(1))
+    local l = C.by.classic.make(1)
+    l.objects = {}                                 -- nothing floating in front of the lettering
+    world = World.new(l)
     scene = Scene.new(world, "links")
     scene.frozenCam = true
     scene.day = 0.12
