@@ -10,7 +10,7 @@ local World = require("src.world")
 local only, seeds = arg[1], tonumber(arg[2] or 1)
 
 local function fresh()
-  Save.data = { stud = {}, settings = { ball = arg[3] or "classic" }, achievements = {}, balls = { cube = true, lead = true, beach = true }, perks = {}, scores = {}, stars = 0,
+  Save.data = { runs = {}, hints = {}, custom = {}, stud = {}, settings = { ball = arg[3] or "classic" }, achievements = {}, balls = { cube = true, lead = true, beach = true }, perks = {}, scores = {}, stars = 0,
     stats = { holesSunk = 0, coursesCompleted = 0, earned = 0, shots = 0, longest = 0, balls = 0 } }
 end
 

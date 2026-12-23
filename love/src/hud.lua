@@ -26,9 +26,10 @@ function H.bag(s)
   local w = s.world
   local kit, lv = w.kit, s.lv
   local rows = 1 + (lv.slams > 0 and 1 or 0) + (lv.flaps > 0 and 1 or 0)
-  local widest = math.max(kit.shots, lv.shots, lv.slams, lv.flaps)
-  local width = 88 + math.min(widest > 30 and 90 or 1e3, math.min(200, widest * 21) + 12)
-  width = math.max(width, 164)
+  local width = 164
+  for _, n in ipairs({ math.max(kit.shots, lv.shots), lv.slams, lv.flaps }) do
+    if n <= 30 then width = math.max(width, 100 + math.min(200, n * 21)) end
+  end
   local h = 22 + rows * 27
   G.card(16, 14, width, h, { r = 4, inset = 4, blur = 10, shadow = 0.28 })
   local y = 14 + 25
@@ -106,7 +107,7 @@ end
 function H.ladder(s)
   local w = s.world
   if not w.level.vertical then return end
-  local x, y0, y1 = G.w - 32, 130, G.h - 60
+  local x, y0, y1 = G.w - 36, 172, G.h - 60
   local top, bottom = w.cups[1].y, w.geo.teeY
   local function at(y) return U.lerp(y1, y0, U.clamp((bottom - y) / (bottom - top), 0, 1)) end
   G.set("#14261b", 0.62); lg.rectangle("fill", x - 13, y0 - 26, 26, y1 - y0 + 46, 13)

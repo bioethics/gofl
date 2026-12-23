@@ -287,9 +287,12 @@ local function cloudDraw(c, pal, env)
   lg.push(); lg.translate(c.x, c.y); lg.scale(1 + (1 - sq), sq)
   local lo, hi = mix(env.sky[2], hex("#8a9ab0"), 0.35), mix(hex("#ffffff"), env.sky[3], 0.18)
   G.set(lo, ghost); for _, p in ipairs(c.puffs) do lg.circle("fill", p[1], p[2] + 5, p[3], 32) end
-  lg.rectangle("fill", -52 * c.s, 0, 104 * c.s, 24 * c.s, 12 * c.s)
+  local l, r, low = 0, 0, 0
+  for _, p in ipairs(c.puffs) do l, r, low = min(l, p[1] - p[3]), max(r, p[1] + p[3]), max(low, p[2] + p[3]) end
+  l, r = l - 4 * c.s, r + 4 * c.s
+  lg.rectangle("fill", l, low - 19 * c.s, r - l, 24 * c.s, 12 * c.s)
   G.set(hi, ghost); for _, p in ipairs(c.puffs) do lg.circle("fill", p[1] - 2, p[2] - 2, p[3] * 0.93, 32) end
-  lg.rectangle("fill", -50 * c.s, -4, 98 * c.s, 18 * c.s, 9 * c.s)
+  lg.rectangle("fill", l + 2 * c.s, low - 21 * c.s, r - l - 6 * c.s, 19 * c.s, 9.5 * c.s)
   lg.pop()
 end
 

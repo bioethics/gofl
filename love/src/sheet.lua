@@ -169,7 +169,7 @@ function M.finish(s, k, dt)
   return act
 end
 
-function M.pause(s, k, dt)
+function M.pause(s, k, dt, back)
   local ranked = not s.endless
   local W, H = 360, ranked and 398 or 292
   local x, y = G.w / 2 - W / 2, G.h / 2 - H / 2 + (1 - k) * 60
@@ -182,7 +182,7 @@ function M.pause(s, k, dt)
   local function b(id, label, kind, sound) if UI.button(id, label, x + 40, yy, W - 80, 42, { kind = kind, size = 16, sound = sound, main = id == "resume" }) then act = id end yy = yy + 52 end
   b("resume", "CARRY ON")
   if ranked then b("walk", "WALK IN AND CASH UP", "paper"); b("restart", s.confirm and "SURE? CLICK AGAIN" or "START THE COURSE OVER", "paper") end
-  b("settings", "SETTINGS", "paper"); b("home", "BACK TO THE CLUBHOUSE", "paper", "page")
+  b("settings", "SETTINGS", "paper"); b("home", back == "editor" and "BACK TO THE EDITOR" or back == "board" and "BACK TO THE DRAWING BOARD" or "BACK TO THE CLUBHOUSE", "paper", "page")
   return act
 end
 

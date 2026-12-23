@@ -1,7 +1,7 @@
 package.path = "./?.lua;" .. package.path
 love = love or { filesystem = {} }
 local Save = require("src.save"); Save.readonly = true
-Save.data = { stud = {}, settings = {}, achievements = {}, balls = {}, stats = {} }
+Save.data = { runs = {}, stud = {}, settings = {}, achievements = {}, balls = {}, stats = {} }
 local Gen = require("src.gen")
 local World = require("src.world")
 local U = require("src.util")

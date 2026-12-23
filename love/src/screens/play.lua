@@ -261,7 +261,7 @@ function S.draw(dt, alpha)
     G.set("#0f1d15", 0.45 * paused.k); lg.rectangle("fill", 0, 0, G.w, G.h)
     if settings then
       if require("src.screens.settings").panel(dt) then settings = nil; Save.write() end
-    else act(M.pause(ses, U.smooth(paused.k), dt)) end
+    else act(M.pause(ses, U.smooth(paused.k), dt, args.back)) end
   end
 end
 

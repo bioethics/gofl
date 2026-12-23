@@ -187,6 +187,9 @@ end
 function G.build(lvl, teeX)
   local g = setmetatable({}, G)
   g.raw = clean(lvl.terrain)
+  local a, z = g.raw[1], g.raw[#g.raw]                -- more of the same past either end, so nobody sees the edge of the world
+  table.insert(g.raw, 1, { a[1] - 2400, a[2], a[3] })
+  g.raw[#g.raw + 1] = { z[1] + 2400, z[2], 0 }
   g.ceilingRaw = lvl.ceiling and #lvl.ceiling > 1 and clean(lvl.ceiling) or nil
   g.islandsRaw = {}
   for i, p in ipairs(lvl.islands or {}) do g.islandsRaw[i] = clockwise(clean(p)) end

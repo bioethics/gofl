@@ -63,7 +63,7 @@ function App.update(dt)
   if App.screen.update then App.screen.update(dt) end
   -- one toast at a time, politely
   if not App.toast and #A.toasts > 0 then App.toast = { a = table.remove(A.toasts, 1), t = 0 }; Sfx.play("achievement") end
-  if App.toast then App.toast.t = App.toast.t + dt; if App.toast.t > 4.6 then App.toast = nil end end
+  if App.toast then App.toast.t = App.toast.t + dt; if App.toast.t > (#A.toasts > 0 and 3 or 4.6) then App.toast = nil end end
 end
 
 local function drawToast()
@@ -71,14 +71,14 @@ local function drawToast()
   if not q then return end
   local a, t = q.a, q.t
   local k = U.smooth(math.min(1, t * 3)) * U.smooth(math.min(1, (4.6 - t) * 3))
-  local w, h = 330, 78
+  local w, h = 384, 78
   local x, y = G.w - (w + 20) * k, G.h - h - 74
   G.card(x, y, w, h, { r = 5 })
   G.set(G.c.red); lg.rectangle("fill", x, y, 62, h, 5, 5); lg.rectangle("fill", x + 40, y, 22, h)
   G.icon("ribbon", x + 31, y + h / 2, 17, G.c.gold)
   G.text("ACHIEVEMENT", x + 76, y + 13, "caps", 12, G.c.brass, { track = 2 })
   G.text(a.name, x + 76, y + 25, "title", 21, G.c.ink)
-  G.text(a.desc, x + 76, y + 50, "italic", 12, G.c.soft, { wrap = 196, lead = 1 })
+  G.text(a.desc, x + 76, y + 50, "italic", 13, G.c.soft, { wrap = 292, lead = 1 })
   UI.stars("+" .. a.stars, x + w - 14, y + 12, 17, G.c.ink, "right")
 end
 
