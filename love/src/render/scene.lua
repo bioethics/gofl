@@ -353,6 +353,7 @@ end
 
 -- Red marker peg at the furthest point reached in earlier rounds.
 function S:peg(view, x)
+  if x and math.abs(x - self.w.ball.x) < 40 and self.w.ball.resting then return end
   if not x or x < view.x1 - 60 or x > view.x2 + 60 or x < self.w.geo.teeX + 300 then return end
   local y = self.w.geo:groundY(x)
   if y == math.huge then return end

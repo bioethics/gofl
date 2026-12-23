@@ -38,19 +38,19 @@ local authored = {}
 local function drawn(id) return function() authored[id] = authored[id] or require("data." .. id); return U.copy(authored[id]) end end
 local function grown(id) return function(seed) return Gen.recipes[id](seed) end end
 
-add { id = "classic", name = "Classic", group = "links", palette = "links", par = 22, super = 16, purse = 2, make = drawn("classic"), motto = "Gofl like they played it back in your parents' day" }
-add { id = "desert", name = "Desert", group = "links", palette = "desert", par = 22, super = 16, purse = 2, make = drawn("desert"), motto = "Home of the famous Nodhen's Sandtrap" }
+add { id = "classic", name = "Classic", group = "links", palette = "links", par = 20, super = 14, purse = 3, make = drawn("classic"), motto = "Gofl like they played it back in your parents' day" }
+add { id = "desert", name = "Desert", group = "links", palette = "desert", par = 22, super = 15, purse = 3, make = drawn("desert"), motto = "Home of the famous Nodhen's Sandtrap" }
 add { id = "vault", name = "The Vault", group = "links", palette = "vault", par = 14, super = 9, camps = true, make = drawn("vault"), motto = "Seventeen locked rooms. Sink a cup and start from it next time" }
-add { id = "spire", name = "The Spire", group = "links", palette = "spire", par = 12, super = 6, make = grown("spire"), motto = "One wall, one hole, a long way up" }
-add { id = "hills", name = "The Hills", group = "expedition", palette = "hills", par = 20, super = 15, make = grown("hills"), motto = "Seventeen holes on ground nobody has walked before" }
-add { id = "ponds", name = "The Ponds", group = "expedition", palette = "ponds", par = 22, super = 16, make = grown("ponds"), motto = "Who knows what creatures lurk in the shallows?" }
-add { id = "polarity", name = "Polarity", group = "expedition", palette = "polarity", par = 24, super = 18, make = grown("polarity"), motto = "Magnets and anti-magnets: what could be better?" }
-add { id = "mars", name = "Mars", group = "expedition", palette = "mars", par = 24, super = 18, make = grown("mars"), motto = "Low-g gofl on the red planet" }
-add { id = "underground", name = "Underground", group = "expedition", palette = "underground", par = 24, super = 18, make = grown("underground"), motto = "Gofl in the deep. Mind the ceiling" }
-add { id = "storm", name = "Asteroid Storm", group = "expedition", palette = "storm", par = 24, super = 18, make = grown("storm"), motto = "Gentle hills, apocalyptic sky. Keep moving" }
-add { id = "windward", name = "Windward", group = "expedition", palette = "windward", par = 26, super = 20, make = grown("windward"), motto = "Frozen crags and a shifting gale" }
-add { id = "tropicalia", name = "Tropicália", group = "expedition", palette = "tropicalia", par = 24, super = 18, make = grown("tropicalia"), motto = "Swinging critters and danced capes" }
-add { id = "cartography", name = "Cartographies", group = "expedition", palette = "cartography", par = 24, super = 18, make = grown("cartography"), motto = "Surveyors draft lines you can land on" }
+add { id = "spire", name = "The Spire", group = "links", palette = "spire", par = 14, super = 8, make = grown("spire"), motto = "One wall, one hole, a long way up" }
+add { id = "hills", name = "The Hills", group = "expedition", palette = "hills", par = 14, super = 9, make = grown("hills"), motto = "Seventeen holes on ground nobody has walked before" }
+add { id = "ponds", name = "The Ponds", group = "expedition", palette = "ponds", par = 12, super = 8, make = grown("ponds"), motto = "Who knows what creatures lurk in the shallows?" }
+add { id = "polarity", name = "Polarity", group = "expedition", palette = "polarity", par = 15, super = 9, make = grown("polarity"), motto = "Magnets and anti-magnets: what could be better?" }
+add { id = "mars", name = "Mars", group = "expedition", palette = "mars", par = 22, super = 14, make = grown("mars"), motto = "Low-g gofl on the red planet" }
+add { id = "underground", name = "Underground", group = "expedition", palette = "underground", par = 26, super = 18, make = grown("underground"), motto = "Gofl in the deep. Mind the ceiling" }
+add { id = "storm", name = "Asteroid Storm", group = "expedition", palette = "storm", par = 16, super = 10, make = grown("storm"), motto = "Gentle hills, apocalyptic sky. Keep moving" }
+add { id = "windward", name = "Windward", group = "expedition", palette = "windward", par = 22, super = 16, make = grown("windward"), motto = "Frozen crags and a shifting gale" }
+add { id = "tropicalia", name = "Tropicália", group = "expedition", palette = "tropicalia", par = 24, super = 16, make = grown("tropicalia"), motto = "Swinging critters and danced capes" }
+add { id = "cartography", name = "Cartographies", group = "expedition", palette = "cartography", par = 14, super = 9, make = grown("cartography"), motto = "Surveyors draft lines you can land on" }
 
 C.range = { id = "range", name = "Driving Range", group = "range", palette = "hills", par = 1, super = 1, endless = true, unranked = true, make = drawn("range"), motto = "All the clubs, all the balls, no scorecard" }
 C.by.range = C.range
