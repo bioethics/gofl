@@ -463,7 +463,7 @@ def alps():
         sky.streak(u, y, w, h, CL, k)
     out.append(dict(img=sky.finish(), p=0.03, top=0, sky=True, drift=16.0))
 
-    def peaks(y1, y2, top, seed, tall, n, line, haze):
+    def peaks(y1, y2, top, seed, tall, n, line, snow=None):
         s = Strip(y1, y2, top, 2600, seed=seed)
         pw = 1 / s.sm
         big = s.fbm(s.span / n, 3, 1, gain=0.4)
@@ -473,9 +473,9 @@ def alps():
         s.light((0.75, 0.46, -0.28), reach=600)
         c = tones(lit(s, 0.2, 0.12, size=30 * pw), CRAG)
         hold = s.h / (tall * pw) + s.fbm(26 * pw, 4, 9) * 0.22 - s.slope * 0.34
-        return s, pw, c, over(c, tones(lit(s, 0.3, 0.05, size=30 * pw), SNOW), smooth(hold, line, line + 0.02))
-    s, pw, c, cs = peaks(60, 8, 210, 7, 190, 8, 0.12, None)
-    s.print(cs, (0.3, 0.55), hazec)
+        return s, pw, c, over(c, tones(lit(s, 0.3, 0.05, size=30 * pw), SNOW if snow is None else snow), smooth(hold, line, line + 0.02))
+    s, pw, c, cs = peaks(60, 8, 210, 7, 190, 8, 0.12, inks('#5078a0', '#7399b8', '#dfe8e6', '#fbfaf2'))     # shade darker than the sky behind it
+    s.print(cs, (0.2, 0.34), hazec)
     out.append(sheet(s, 0.04))
     s, pw, c, cs = peaks(124, 28, 170, 19, 170, 6, 0.3, None)
     tr = s.plant('pine', 5200, 120, FIR, (s.h < 46 * pw) * smooth(s.fbm(s.span / 12, 4, 4), -0.12, 0.05) * (s.slope < 0.34), seed=4)
