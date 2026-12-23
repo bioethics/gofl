@@ -68,7 +68,7 @@ function B.want(name)
   end
   return sc
 end
-function B.quit() if worker then ask:clear(); ask:push({}); worker:wait() end end
+function B.quit() if worker then ask:clear(); ask:push({}); worker:wait(); worker = nil end end
 
 function B.update(n) for _ = 1, n or 1 do local m = got:pop(); if not m then return end; receive(m) end end
 function B.ready(name) local sc = B.want(name); return sc.left == 0 end
@@ -76,7 +76,7 @@ function B.ready(name) local sc = B.want(name); return sc.left == 0 end
 function B.finish(name) local sc = B.want(name); sc.hurry = true; 
   while sc.left > 0 do
     local m = got:demand(1)
-    if m then receive(m) elseif worker:getError() then error(worker:getError()) end
+    if m then receive(m) elseif not (worker and worker:isRunning()) then error("the scenery loader stopped: " .. tostring(worker and worker:getError())) end
   end
   for _, L in ipairs(sc) do L.age = 1 end end
 

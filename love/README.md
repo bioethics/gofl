@@ -23,6 +23,8 @@ You start each round on the first tee with three hits. Only a sunk hole pays, an
 
 The rooms of the Vault are joined by teleporters. The way on is often through one.
 
+The Spire has a single hole, at the top, so there each new height you come to rest at pays a little. It's the one course where anything but a sunk hole does.
+
 | | Mouse and keys | Gamepad |
 |---|---|---|
 | Hit | press anywhere, pull back, let go | left stick, A |
