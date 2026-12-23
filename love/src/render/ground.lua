@@ -46,6 +46,7 @@ function R.load()
     #endif]])
   turfShader = lg.newShader([[
     #define TURF 46.0
+    #define PITCH 7.0
     extern vec3 tint; extern vec3 edge; extern float time; extern vec3 stripe; extern float lush; extern float built;
     varying float kind;
     #ifdef VERTEX
@@ -62,7 +63,20 @@ function R.load()
     vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) {
       float s = uv.x, v = uv.y;
       vec3 col = c.rgb; float al = 1.0;
-      if (kind < 1.5) {                                   // turf, green, rough: a lit layer hanging over a dark one
+      if (kind < 1.5 && built > 0.5) {                    // synthetic: identical bristles, glued to a mat
+        float d = v * TURF;
+        float pile = kind < 0.8 ? 19.0 : 21.0, mat = pile + 7.0;
+        float q = fract(s / PITCH) - 0.5;
+        if (kind < 0.5 || kind > 0.8) col = mix(col, kind < 0.5 ? stripe : col * 0.84, step(1.0, mod(s / PITCH, 2.0)));
+        else col = mix(col, stripe, 0.25 * step(1.0, mod(s / PITCH, 2.0)));
+        float r = 0.5 * PITCH;                            // each one round at the root
+        float root = pile - r + sqrt(max(0.0, r * r - q * q * PITCH * PITCH));
+        vec3 back = stripe * vec3(0.36, 0.38, 0.46);
+        col = mix(col, back, smoothstep(-0.5, 0.5, d - root));
+        float out2 = smoothstep(-0.5, 0.5, d - mat);
+        col = mix(col, vec3(0.03, 0.04, 0.06), out2);
+        al = mix(1.0, 0.22 * (1.0 - smoothstep(0.0, 4.0, d - mat)), out2);
+      } else if (kind < 1.5) {                            // turf, green, rough: a lit layer hanging over a dark one
         float d = v * TURF;
         float wide = kind < 0.8 ? 1.0 : 1.25;
         float teeth1 = tooth(s, 9.0, 3.0), teeth2 = tooth(s, 7.0, 11.0);
@@ -325,6 +339,40 @@ local function grow(out, pts, closed, pal, hidden, lush)
   end
 end
 
+-- The Institute's own: every bristle the same, square to the mat, in two alternating tones that run on into the strip.
+local PITCH = 7
+local function comb(out, pts, closed, pal, hidden)
+  local n, s0 = #pts, 0
+  local tones = { [0] = { U.hex(pal.turf[1]), U.hex(pal.turf[2]) }, [1] = { U.hex(pal.rough), U.shade(U.hex(pal.rough), -0.16) } }
+  for i = 1, closed and n or n - 1 do
+    local a, b = pts[i], pts[i % n + 1]
+    local s = a[3] or 0
+    local dx, dy = b[1] - a[1], b[2] - a[2]
+    local l = sqrt(dx * dx + dy * dy)
+    if l > 0.01 and (s == 0 or s == 1) and not a.cup and kindOf(a, -dx / l) == s and not (s == 0 and a.green) then
+      local ux, uy = dx / l, dy / l
+      local r = PITCH / 2
+      for k = floor(s0 / PITCH), floor((s0 + l) / PITCH) do
+        local u = (k + 0.5) * PITCH - s0
+        if u >= 0 and u < l then
+          local x, y = a[1] + ux * u, a[2] + uy * u
+          if not (hidden and hidden(x + uy * 4, y - ux * 4)) then
+            local c = tones[s][k % 2 + 1]
+            local h = s == 0 and 6 or k % 2 == 0 and 25 or 16
+            local function at(p, q) out[#out + 1] = { x + ux * p + uy * q, y + uy * p - ux * q, 0, 0, c[1], c[2], c[3], 1 } end
+            at(-r, -1); at(r, -1); at(r, h); at(-r, -1); at(r, h); at(-r, h)
+            for m = 0, 5 do                                -- a round tip
+              local a1, a2 = m / 6 * math.pi, (m + 1) / 6 * math.pi
+              at(0, h); at(cos(a1) * r, h + sin(a1) * r); at(cos(a2) * r, h + sin(a2) * r)
+            end
+          end
+        end
+      end
+    end
+    s0 = s0 + l
+  end
+end
+
 -- Is there soil at a point? Even-odd, as the fill is. `but` names the outline not to ask about.
 local function buriedBy(geo)
   local function under(pts, x, y, up)
@@ -382,6 +430,7 @@ function R:rebuild()
   local hidden = buriedBy(geo)
   local g = U.hex(self.pal.turf[1])
   self.lush = g[2] > g[1] * 1.04 and g[2] > g[3]           -- some courses' "turf" is sand, or a painted line
+  local grow = self.pal.built and comb or grow
   local strips, blades, roof = {}, {}, {}
   stripVerts(strips, geo.ground, false, self.pal, still, false, hidden(geo.ground, styles))
   grow(blades, geo.ground, false, self.pal, hidden(geo.ground, styles), self.lush)

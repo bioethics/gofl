@@ -139,6 +139,7 @@ function liquid(w, terrain) {
 // Last touches by hand: things that snapped to just beside what they were meant to touch.
 // Each names a thing by where it landed, and says what to change.
 const NUDGE = {
+  classic: { objects: [['bumper', 10700, 520, { y: 505 }], ['bumper', 10200, 510, { y: 505 }], ['bumper', 11230, 510, { y: 500 }]] },   // up out of the turf, far enough to see the star
   vault: {
     objects: [
       ['girder', 2040, 400, { x: 2045 }], ['girder', 1850, 110, { x: 1855, w: 410 }],        // the shelf and its post, against the step
@@ -196,7 +197,7 @@ for (const l of LEVELS) {
 // Facts: verbatim.
 const ui = read('game-ui.js');
 const facts = new Function(ui.slice(ui.indexOf('const GOFL_FACTS'), ui.indexOf('];', ui.indexOf('const GOFL_FACTS')) + 2) + ';return GOFL_FACTS;')();
-fs.writeFileSync(path.join(out, 'facts.lua'), '-- Gofl Facts, verbatim from the original.\nreturn {\n' + facts.map(f => '  ' + JSON.stringify(f).replace(/\\u([0-9a-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) + ',').join('\n') + '\n}\n');
+fs.writeFileSync(path.join(out, 'facts.lua'), '-- Gofl Facts, verbatim from the original (one typo mended).\nreturn {\n' + facts.map(f => '  ' + JSON.stringify(f.replace('excluisively', 'exclusively')).replace(/\\u([0-9a-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) + ',').join('\n') + '\n}\n');
 console.log('facts', facts.length);
 
 // Polygon outlines for the sculpted props.

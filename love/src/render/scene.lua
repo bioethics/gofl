@@ -367,7 +367,7 @@ function S:tee(view)
   while bx < x - 60 and abs(w.geo:groundY(bx - 40) - y) > 30 do bx = bx + 6 end      -- not through the wall, if there's a wall
   local by = w.geo:groundY(bx)
   if by < math.huge and abs(by - y) < 40 then
-    G.set("#5a4330"); lg.rectangle("fill", bx - 24, by - 46, 4, 50); lg.rectangle("fill", bx + 20, by - 46, 4, 50)
+    G.set("#5a4330"); for _, p in ipairs({ bx - 24, bx + 20 }) do lg.rectangle("fill", p, by - 46, 4, U.clamp(w.geo:groundY(p + 2) + 4 - by, -10, 40) + 46) end
     G.set("#7a2c2c"); lg.rectangle("fill", bx - 34, by - 62, 68, 34, 3); G.set("#f4ecd8"); lg.setLineWidth(1.2); lg.rectangle("line", bx - 31, by - 59, 62, 28, 2)
     G.text("TEE", bx, by - 55, "caps", 18, "#f4ecd8", { align = "center", track = 2 })
   end

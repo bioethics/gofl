@@ -191,6 +191,10 @@ function G.build(lvl, teeX)
   table.insert(g.raw, 1, { a[1] - 2400, a[2], a[3] })
   g.raw[#g.raw + 1] = { z[1] + 2400, z[2], 0 }
   g.ceilingRaw = lvl.ceiling and #lvl.ceiling > 1 and clean(lvl.ceiling) or nil
+  if g.ceilingRaw then
+    local c = g.ceilingRaw
+    table.insert(c, 1, { c[1][1] - 2400, c[1][2], 0 }); c[#c + 1] = { c[#c][1] + 2400, c[#c][2], 0 }
+  end
   g.islandsRaw = {}
   for i, p in ipairs(lvl.islands or {}) do g.islandsRaw[i] = clockwise(clean(p)) end
   g.holes = lvl.holes

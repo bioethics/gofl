@@ -1,4 +1,4 @@
--- Gofl Facts, verbatim from the original.
+-- Gofl Facts, verbatim from the original (one typo mended).
 return {
   "The average gofl ball dreams in exactly three colours.",
   "A flap performed at midnight is worth two flaps.",
@@ -30,7 +30,7 @@ return {
   "Even today, it's not unheard of for a gofl player to vanish mid-game.",
   "It is possible to play gofl without a ball or club, but the experience is often described as \"unfulfilling.\"",
   "No one has ever witnessed a birdie giving birth to live young.",
-  "Official Gofl scorecards are printed with dark green ink. The font is licensed excluisively to the International Gofl Foundation.",
+  "Official Gofl scorecards are printed with dark green ink. The font is licensed exclusively to the International Gofl Foundation.",
   "Gofl hats tend to be slightly warm to the touch, even in snowy climates.",
   "By tradition, a Gofl hat can never be purchased for oneself; it can only be gifted to another.",
   "No one knows how the gofl curse is acquired. Most believe it to be a matter of bad luck.",

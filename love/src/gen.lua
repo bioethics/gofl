@@ -277,8 +277,13 @@ function Gen.crags(l, seed)
   end
   local function tower(x)
     local h = s10(U.lerp(100, 160, rnd()))
-    local y = at(x) - h / 2 + 30
-    put(l, { id = "tower", x = x, y = y, w = s10(60 * h / 120), h = h })
+    local w = s10(60 * h / 120)
+    local top, low = s10(at(x) + 30 - h), 0
+    x = s10(x)
+    for k = -1, 1, 0.25 do low = max(low, at(x + k * w / 2) - top) end        -- the footings go down to the low side of the slope
+    h = floor((low + 31) / 20) * 20
+    local y = top + h / 2
+    put(l, { id = "tower", x = x, y = y, w = w, h = h })
     l.objects[#l.objects + 1] = { id = "turret", x = s10(x), y = s10(y) - h / 2 - 28 }
   end
   local function creature(x)
