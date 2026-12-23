@@ -216,10 +216,10 @@ function World:hitCourse()
     if imp > 0.95 then
       self.shotSolid = "ground"
       self:emit("bounce", imp, m.sound, e)
-      if m.bounce < 0.8 and abs(imp * m.bounce) < 1.5 then
-        local sp = U.len(b.vx, b.vy)
-        if sp > 0 then local k = max(0, sp - T.rollDec) / sp; b.vx, b.vy = b.vx * k, b.vy * k end
-      end
+    end
+    if imp > 0 and imp * m.bounce * self:stat("bounce") < 1.5 then     -- the turf's small, steady toll on a rolling ball
+      local sp = U.len(b.vx, b.vy)
+      if sp > 0 then local k = max(0, sp - T.rollDec) / sp; b.vx, b.vy = b.vx * k, b.vy * k end
     end
     if pen < 0.01 then return end
   end

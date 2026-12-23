@@ -1,6 +1,8 @@
 // Converts the browser game's hand-authored content (levels.js, objects.js,
 // game-ui.js) into Lua data files, tidying it on the way:
-//   · terrain vertices land on a 20 px grid, objects on a 10 px one
+//   · terrain vertices land on a 20 px grid (the Vault, being all shelves and lips,
+//     keeps 10 px in height), objects on a 10 px one
+//   · girders are placed by their edges, so gaps stay open and shelves stay flush
 //   · built things land on 30° steps (squares on 45°), rocks on 15°, and anything within 12° of upright IS upright
 //   · freehand scales become whole-grid sizes
 // Run from the repo root:  node love/tools/convert_levels.js
@@ -34,8 +36,8 @@ function lua(v, ind = 0) {
 }
 
 // Snap a polyline; drop the duplicates and dead-straight middles that creates.
-function tidy(pts, closed) {
-  let p = pts.map(q => [snap(q[0], GT), snap(q[1], GT), q[2] || 0]);
+function tidy(pts, closed, gy = GT) {
+  let p = pts.map(q => [snap(q[0], GT), snap(q[1], gy), q[2] || 0]);
   let changed = true;
   while (changed) {
     changed = false;
@@ -71,6 +73,12 @@ function deg(a, sym, step = 15) {
 }
 const size = (v, g, min) => Math.max(min, snap(v, g));
 
+// Snap a span by whichever end is in play: the far end if it starts off the top of the course.
+function span(mid, len) {
+  const a = mid - len / 2, n = size(len, 20, 20);
+  return a < 0 ? [snap(mid + len / 2, 10) - n / 2, n] : [snap(a, 10) + n / 2, n];
+}
+
 function object(o) {
   const d = DEF[o.defId], s = o.scale ?? 1;
   const r = { id: o.defId, x: snap(o.x, GO), y: snap(o.y, GO) };
@@ -85,8 +93,11 @@ function object(o) {
       r.move = { angle: d.moveAngle, dist: d.moveDist, speed: d.moveSpeed }; break;
     case 'bounce-pad': box('bounce-pad', 20, 10); break;
     case 'ice-shelf': box('ice-shelf', 20, 10); break;
-    case 'grid-wall': r.id = 'girder'; r.w = size(d.w * s, 10, 10); r.h = Math.ceil(d.h * s / 20) * 20; r.angle = deg(o.angle, 180); break;
-    case 'grid-deck': r.id = 'girder'; r.w = Math.ceil(d.w * s / 20) * 20; r.h = size(d.h * s, 10, 10); r.angle = deg(o.angle, 180); break;
+    case 'grid-wall': r.id = 'girder'; r.w = size(d.w * s, 10, 10); r.angle = snap(((o.angle || 0) * 180 / Math.PI + 270) % 180 - 90, 15);
+      [r.y, r.h] = r.angle ? [r.y, size(d.h * s, 20, 20)] : span(o.y, d.h * s); break;
+    case 'grid-deck': r.id = 'girder'; r.h = size(d.h * s, 10, 10); r.angle = deg(o.angle, 180);
+      [r.x, r.w] = r.angle ? [r.x, size(d.w * s, 20, 20)] : span(o.x, d.w * s);
+      if (!r.angle) r.y = snap(o.y - d.h * s / 2, 10) + r.h / 2; break;
     case 'glass': case 'glass-tall': box('glass', 10, 20); break;
     case 'fan-cube': r.w = r.h = size(d.w * s, 20, 40); r.angle = deg(o.angle, 360); break;
     case 'slowzone': case 'slowzone-tall': box('slowzone', 20, 20); break;
@@ -131,11 +142,11 @@ const META = {
 for (const l of LEVELS) {
   const id = META[l.id];
   if (!id) continue;
-  const terrain = tidy(l.terrain);
+  const gy = id === 'vault' ? 10 : GT, terrain = tidy(l.terrain, false, gy);
   const L = {
     id, name: l.name, worldWidth: snap(l.worldWidth, 20), terrain,
-    ceiling: l.ceiling && l.ceiling.length ? tidy(l.ceiling) : undefined,
-    islands: l.islands && l.islands.length ? l.islands.map(p => tidy(p, true)).filter(p => p.length > 2) : undefined,
+    ceiling: l.ceiling && l.ceiling.length ? tidy(l.ceiling, false, gy) : undefined,
+    islands: l.islands && l.islands.length ? l.islands.map(p => tidy(p, true, gy)).filter(p => p.length > 2) : undefined,
     holes: l.holes.map((h, i) => ({ x: snap(h.worldX, 10), y: h.worldY !== undefined ? snap(h.worldY, 20) : undefined, free: h.free || undefined })),
     liquids: (l.water || []).map(w => liquid(w, terrain)),
     objects: l.objects.map(object),
