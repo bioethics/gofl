@@ -64,4 +64,4 @@ Ground snaps to 20 px (two yards), things to 10 px, and rotation to the multiple
 sh love/tests/all.sh
 ```
 
-plays every course with a bot and prints how many rounds it took. `luajit love/tests/world.lua` (from inside `love/`) is a quicker check that nothing in the physics falls over.
+plays every course with a bot and prints how many rounds it took. The bot has very good aim; put `CLUMSY=1` in front for one that doesn't, and `BUDGET=60` to let each course run for a minute of processor time instead of twenty seconds. Pars sit between the two. `luajit love/tests/world.lua` (from inside `love/`) is a quicker check that nothing in the physics falls over.

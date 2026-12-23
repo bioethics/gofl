@@ -38,9 +38,9 @@ local authored = {}
 local function drawn(id) return function() authored[id] = authored[id] or require("data." .. id); return U.copy(authored[id]) end end
 local function grown(id) return function(seed) return Gen.recipes[id](seed) end end
 
-add { id = "classic", name = "Classic", group = "links", palette = "links", par = 22, super = 16, make = drawn("classic"), motto = "Gofl like they played it back in your parents' day" }
-add { id = "desert", name = "Desert", group = "links", palette = "desert", par = 22, super = 16, make = drawn("desert"), motto = "Home of the famous Nodhen's Sandtrap" }
-add { id = "vault", name = "The Vault", group = "links", palette = "vault", par = 14, super = 9, make = drawn("vault"), motto = "A row of chambers, each with its own idea" }
+add { id = "classic", name = "Classic", group = "links", palette = "links", par = 22, super = 16, purse = 2, make = drawn("classic"), motto = "Gofl like they played it back in your parents' day" }
+add { id = "desert", name = "Desert", group = "links", palette = "desert", par = 22, super = 16, purse = 2, make = drawn("desert"), motto = "Home of the famous Nodhen's Sandtrap" }
+add { id = "vault", name = "The Vault", group = "links", palette = "vault", par = 14, super = 9, camps = true, make = drawn("vault"), motto = "Seventeen locked rooms. Sink a cup and start from it next time" }
 add { id = "spire", name = "The Spire", group = "links", palette = "spire", par = 12, super = 6, make = grown("spire"), motto = "One wall, one hole, a long way up" }
 add { id = "hills", name = "The Hills", group = "expedition", palette = "hills", par = 20, super = 15, make = grown("hills"), motto = "Seventeen holes on ground nobody has walked before" }
 add { id = "ponds", name = "The Ponds", group = "expedition", palette = "ponds", par = 22, super = 16, make = grown("ponds"), motto = "Who knows what creatures lurk in the shallows?" }

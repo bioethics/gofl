@@ -8,6 +8,9 @@ local C = require("src.courses")
 local T = require("src.tuning")
 local World = require("src.world")
 local only, seeds = arg[1], tonumber(arg[2] or 1)
+-- CLUMSY=1 swings wider, considers less and mistimes things; the default has read the manual.
+local clumsy = os.getenv("CLUMSY")
+local ideas, wild, power = clumsy and 9 or 28, clumsy and 4.5 or 1.6, clumsy and 0.07 or 0.02
 
 local function fresh()
   Save.data = { runs = {}, hints = {}, custom = {}, stud = {}, settings = { ball = arg[3] or "classic" }, achievements = {}, balls = { cube = true, lead = true, beach = true }, perks = {}, scores = {}, stars = 0,
@@ -19,13 +22,13 @@ local shadow
 -- What the hands do in mid-air: "far" spends flaps to stay up, "pin" slams when the ball is over a cup.
 local function hands(w, plan, pin)
   local b = w.ball
-  if plan.flap and b.vy > 4 and w.flapT == 0 and not w.flapHeld then
+  if plan.flap and b.vy > (plan.late or 4) and w.flapT == 0 and not w.flapHeld then
     if w.kit.superFlap > 0 and w.flapPool > 0 then w:flapPress()        -- and keep holding
     elseif w.kit.flapsLeft > 0 then w:flapPress(); w:flapRelease() end
   end
   if plan.slam and w.kit.slamsLeft > 0 and w.slamT == 0 then
     for _, h in ipairs(w.cups) do
-      if not h.gone and h.i >= pin and math.abs(b.x + b.vx * 8 - h.x) < 12 and b.y < h.y - 20 then w:slamPress(); w:slamRelease(); break end
+      if not h.gone and h.i >= pin and math.abs(b.x + b.vx * (plan.lead or 8) - h.x) < 12 and b.y < h.y - 20 then w:slamPress(); w:slamRelease(); break end
     end
   end
 end
@@ -54,11 +57,11 @@ local function choose(s)
   local up = w.level.vertical
   local best, plan, pin = -1e18, { dx = 150, dy = -150 }, math.max(1, s.passed - 3)
   local last = w.kit.shots == 1
-  for n = 1, up and 60 or 28 do
+  for n = 1, up and ideas * 2 or ideas do
     local a = up and -30 - math.random() * 120 or -12 - math.random() * 66
     if not up and math.random() < 0.08 then a = 180 - a end
     a = math.rad(a)
-    local d = T.maxDrag * boost * ((last or n > 14) and 0.2 + math.random() * 0.8 or 0.75 + math.random() * 0.25)
+    local d = T.maxDrag * boost * ((last or n > ideas / 2) and 0.2 + math.random() * 0.8 or 0.75 + math.random() * 0.25)
     local p = { dx = math.cos(a) * d, dy = math.sin(a) * d, flap = w.kit.flaps > 0 and n % 3 > 0, slam = w.kit.slams > 0 and n % 4 < 2 }
     local x, y, how, hole = try(s, p, pin)
     local v = up and -y or x
@@ -66,9 +69,10 @@ local function choose(s)
     if how == "sink" then v = v + 1500 + hole * 900 + (hole == s.holes and 1e6 or 0) elseif how == "lost" then v = v - 4000 end
     if v > best then best, plan = v, p end
   end
-  local e, k = math.rad((math.random() + math.random() - 1) * 1.6), 1 + (math.random() + math.random() - 1) * 0.02
+  local e, k = math.rad((math.random() + math.random() - 1) * wild), 1 + (math.random() + math.random() - 1) * power
   plan.dx, plan.dy = (plan.dx * math.cos(e) - plan.dy * math.sin(e)) * k, (plan.dx * math.sin(e) + plan.dy * math.cos(e)) * k
   plan.pin = pin
+  if clumsy then plan.late, plan.lead = 3 + math.random() * 4, 4 + math.random() * 8 end
   return plan
 end
 local function shop(s)
@@ -84,7 +88,7 @@ end
 
 for _, c in ipairs(C.list) do
   if not only or only == "all" or c.id == only then
-    for seed = 1, seeds do
+    for seed = 1 + (tonumber(os.getenv("SEED") or "") or 0), seeds + (tonumber(os.getenv("SEED") or "") or 0) do
       fresh(); math.randomseed(seed * 77)
       local s = Session.new(c, seed * 1234)
       shadow = World.new(s.level, s.world.ball.def, s:loadout())

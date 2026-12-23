@@ -33,6 +33,7 @@ S.exotics = { missile = { name = "Demolition missile", blurb = "Steer it. Whatev
   glider = { name = "Paper glider", blurb = "Fly it. Wherever it lands is your new tee" } }
 
 function S.reward(i) local a, b = 1, 2; for _ = 2, i do a, b = b, a + b end return a end
+function S:prize(i) return S.reward(i) * (self.course.purse or 1) end
 
 function S.new(course, seed, run)
   local s = setmetatable({}, S)
@@ -68,7 +69,7 @@ end
 
 -- ── Leaving and coming back ─────────────────────────────────────────
 -- A run is saved every time a round closes, so quitting costs you at most the round in progress.
-local kept = { "lv", "price", "money", "rubies", "rubiesEver", "earned", "cargo", "sunk", "passed", "furthest", "round", "bought", "log", "sale", "exotic" }
+local kept = { "lv", "price", "money", "rubies", "rubiesEver", "earned", "cargo", "sunk", "passed", "furthest", "round", "bought", "log", "sale", "exotic", "camp" }
 function S:pack()
   local w = self.world
   local r = { seed = self.seed, tee = w.geo.teeX, gone = {}, flat = {} }
@@ -127,6 +128,8 @@ function S:teeOff()
   w.kit = self:loadout()
   for i, c in ipairs(w.cups) do c.y = w.geo.cups[i].y; c.lid = c.gone end
   w:placeOnTee()
+  local camp = self.camp and w.cups[self.camp]           -- in the Vault you start from the furthest cup you've sunk
+  if camp and camp.x > w.geo.teeX then w:playOn(camp) end
   self.startX = w.ball.x
   self.roundPeak, self.roundTop = w.ball.x, w.ball.y
   w:emit("tee")
@@ -153,7 +156,7 @@ function S:playsOn() return Save.data.settings.rules ~= "home" end
 
 -- What sinking cup i would pay right now.
 function S:worth(i)
-  local v = S.reward(i) * self:big()
+  local v = self:prize(i) * self:big()
   if self.world:special("void") then v = v * 2 end
   if not self:playsOn() then v = v * (1 + 0.1 * self.world.kit.shots) end
   return math.max(1, U.round(v))
@@ -163,7 +166,7 @@ function S:pay(cup)
   local w = self.world
   local i = cup.i
   local r = self.tally
-  local base, total = S.reward(i), S.reward(i)
+  local base, total = self:prize(i), self:prize(i)
   local notes = {}
   if self:big() > 1 then total = total * 1.2 end
   if w:special("void") then total = total * 2; notes[1] = "eaten, double pay" end
@@ -172,6 +175,7 @@ function S:pay(cup)
   if self.strokes == 1 then notes[#notes + 1] = "in one!" end
   local first = not self.sunk[i]
   self.sunk[i] = true
+  if self.course.camps and i > (self.camp or 0) then self.camp = i end
   if first and not self.endless then self.rubies = self.rubies + 1; self.rubiesEver = self.rubiesEver + 1; r.rubies = (r.rubies or 0) + 1 end
   r.lines[#r.lines + 1] = { "No. " .. i, total, note = notes[1], hole = i, first = first }
   r.total = r.total + total
@@ -198,18 +202,18 @@ function S:scout(r)
   local n, sum = self.passed, 0
   if self.level.vertical then
     local top = math.floor((self.world.geo.teeY - self.roundTop) / S.rung)
-    while n < top do n = n + 1; sum = sum + math.floor(S.reward(n) / 2 + 0.5) end
+    while n < top do n = n + 1; sum = sum + math.floor(self:prize(n) / 2 + 0.5) end
   else
     while n < self.holes and self.roundPeak > self.level.holes[n + 1].x + 60 do
       n = n + 1
-      sum = sum + math.floor(S.reward(n) / 2 + 0.5)
+      sum = sum + math.floor(self:prize(n) / 2 + 0.5)
     end
   end
   if n > self.passed then
     r.lines[#r.lines + 1] = { self.level.vertical and "New height" or "New ground, to No. " .. n, sum, scout = true }
     self.passed = n
   elseif r.total == 0 then                         -- a bad round still buys something
-    sum = math.max(1, math.floor(S.reward(math.max(1, self.passed)) / 6))
+    sum = math.max(1, math.floor(self:prize(math.max(1, self.passed)) / 6))
     r.lines[#r.lines + 1] = { "A nice walk", sum, scout = true }
   else return end
   r.total = r.total + sum
