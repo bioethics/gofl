@@ -59,7 +59,7 @@ end
 local D = {}
 
 -- The humble cube takes its material from where it finds itself.
-local masonry = { mesas = "#c9935c", domes = "#a85a3c", vault = "#7d87a0", cavern = "#7a6450", ruin = "#6a5148", coils = "#4c5c7c", wall = "#8a83ac", alps = "#8d999c", charts = "#d8c9a0", concrete = "#d9cfb6" }
+local masonry = { mesas = "#c9935c", domes = "#a85a3c", vault = "#c9a45a", cavern = "#7a6450", ruin = "#6a5148", coils = "#4c5c7c", wall = "#8a83ac", alps = "#8d999c", charts = "#d8c9a0", concrete = "#d9cfb6" }
 D["block"] = function(o, t, world, pal)
   local w, h, c = o.w, o.h, GREEN
   local m = pal and masonry[pal.scene]

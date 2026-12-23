@@ -17,7 +17,7 @@ local function dice() return love.math.random(1, 99999) end
 local extras = { { "cave", "A roof" }, { "ponds", "Ponds" }, { "sand", "Sandtraps" }, { "lava", "Lava" }, { "boulders", "Boulders" }, { "magnets", "Magnets" }, { "crags", "Floating crags" }, { "compasses", "Compasses" },
   { "wind", "Shifting wind" }, { "surveyors", "Surveyors" }, { "storm", "Asteroids" }, { "lowg", "Low gravity" } }
 local looks = { "links", "hills", "ponds", "desert", "mars", "polarity", "underground", "storm", "windward", "tropicalia", "cartography", "vault" }
-local lookNames = { links = "Seaside links", hills = "Rolling hills", ponds = "Willow ponds", desert = "Desert", mars = "Mars", polarity = "Aurora", underground = "Cavern", storm = "End of days", windward = "Alpine", tropicalia = "Tropicália", cartography = "Old map", vault = "Vault" }
+local lookNames = { links = "Seaside links", hills = "Rolling hills", ponds = "Willow ponds", desert = "Desert", mars = "Mars", polarity = "Aurora", underground = "Cavern", storm = "End of days", windward = "Alpine", tropicalia = "Tropicália", cartography = "Old map", vault = "Research institute" }
 
 function S.enter()
   local c = Save.data.custom

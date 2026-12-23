@@ -229,6 +229,30 @@ local function sparks(v, L, x0, y0)                            -- the towers are
   lg.setBlendMode("alpha")
 end
 
+local function instruments(v, L, x0, y0)                       -- the Institute's moving parts, by number: beam, bubbles, needle, electrons
+  for i, l in ipairs(L.lamps or {}) do
+    local x, y, kind = (l[1] - x0) % PERIOD, y0 + l[2] + L.top, l[5]
+    if x > PERIOD - 200 then x = x - PERIOD end
+    if x < v.w + 200 then
+      if kind == 1 then
+        lg.setBlendMode("add"); lg.setColor(0.4, 0.75, 0.65, (0.22 + 0.12 * sin(v.t * 1.4)) * L.age)
+        lg.draw(glow, x, y, 0, l[4] / 16, l[4] / 16, 32, 32); lg.setBlendMode("alpha")
+      elseif kind == 2 then
+        local u = (v.t * (0.07 + 0.06 * hash(i, 2)) + hash(i, 3)) % 1
+        G.set("#f1ead0", 0.5 * L.age * min(1, min(u, 1 - u) * 8)); lg.circle("fill", x + sin(v.t * 1.3 + i) * 2, y - u * l[4], l[3])
+      elseif kind == 3 then
+        local a = pi * (0.80 + 1.40 * (0.62 + 0.07 * sin(v.t * 0.5) + 0.03 * sin(v.t * 1.9)))
+        G.set("#c0624a", L.age); lg.setLineWidth(l[4]); lg.line(x - cos(a) * 26, y - sin(a) * 26, x + cos(a) * l[3], y + sin(a) * l[3])
+        G.set("#17323b", L.age); lg.circle("fill", x, y, 13)
+      else
+        local a, c, s = v.t * (0.9 + 0.2 * (i % 3)) + i * 2.1, cos(l[6]), sin(l[6])
+        local ex, ey = cos(a) * l[3], sin(a) * l[4]
+        G.set(({ "#c0624a", "#cf9d50", "#b9e0cc" })[i % 3 + 1], L.age); lg.circle("fill", x + ex * c - ey * s, y + ex * s + ey * c, 11)
+      end
+    end
+  end
+end
+
 local LIVE = {
   links = { [1] = function(v) birds(v, "#5d6b62", 9, 1) end },
   downs = { [1] = function(v) birds(v, "#4a5560", 14, 2) end },
@@ -290,7 +314,8 @@ function B.draw(pal, w, h, o)
         end
       end
       lg.setShader()
-      if L.lamps and (env.lamps or 0) > 0.02 then
+      if pal.scene == "vault" then instruments(v, L, x0, y0)
+      elseif L.lamps and (env.lamps or 0) > 0.02 then
         for _, l in ipairs(L.lamps) do
           local x = (l[1] - x0) % PERIOD
           if x < w + 60 then

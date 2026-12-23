@@ -9,8 +9,8 @@ C.palettes = {
     edge = "#b4d67c", rough = "#2f7040", soil = { "#86603b", "#4b3423" }, ink = "#1d3326", accent = "#b8352c", scene = "links" },
   desert = { sky = { "#2f8792", "#e8cf98", "#f8b872" }, sun = "#fff2c8", far = { "#e2a06c", "#c87850", "#a05a3e" }, turf = { "#e3b66e", "#d8a85f" },
     edge = "#fae0a6", rough = "#7f8a42", soil = { "#c07f48", "#74412a" }, ink = "#4a2418", accent = "#1f7f86", scene = "mesas" },
-  vault = { sky = { "#141b2b", "#24324a", "#4c627e" }, sun = "#e8d9a8", far = { "#2f3f59", "#263349", "#1c273a" }, turf = { "#4f8468", "#46785e" },
-    edge = "#c9b26a", rough = "#2f5d4c", soil = { "#5a6681", "#29314a" }, ink = "#0d121d", accent = "#d1a94a", scene = "vault", dark = true, still = true },
+  vault = { sky = { "#17303a", "#2d5259", "#6d9a94" }, sun = "#effae0", far = { "#3a656a", "#25474f", "#17303a" }, turf = { "#63b45c", "#4f9e50" },
+    edge = "#cfe88c", rough = "#2f7a4c", soil = { "#b3bfb2", "#7c8f8f" }, ink = "#0f2028", accent = "#e0a040", scene = "vault", dark = true, still = true, built = true },
   spire = { sky = { "#6f84c8", "#c3b4dc", "#f6d2ba" }, sun = "#fff0dc", far = { "#a9a2cc", "#8480b4", "#5f5c94" }, turf = { "#6a9478", "#5e876c" },
     edge = "#e4d3a0", rough = "#456a58", soil = { "#54507c", "#2c2a48" }, ink = "#231f3f", accent = "#c8553d", scene = "wall" },
   hills = { sky = { "#6fa9d0", "#c5dccd", "#faeec6" }, sun = "#fffbe6", far = { "#a9c4a8", "#86ad78", "#5f9150" }, turf = { "#8abd59", "#70a048" },
@@ -40,7 +40,7 @@ local function grown(id) return function(seed) return Gen.recipes[id](seed) end 
 
 add { id = "classic", name = "Classic", group = "links", palette = "links", par = 22, super = 16, make = drawn("classic"), motto = "Gofl like they played it back in your parents' day" }
 add { id = "desert", name = "Desert", group = "links", palette = "desert", par = 22, super = 16, make = drawn("desert"), motto = "Home of the famous Nodhen's Sandtrap" }
-add { id = "vault", name = "The Vault", group = "links", palette = "vault", par = 12, super = 8, make = drawn("vault"), motto = "A row of chambers, each with its own idea. Mind the teleporters" }
+add { id = "vault", name = "The Vault", group = "links", palette = "vault", par = 12, super = 8, make = drawn("vault"), motto = "Seventeen test chambers. The Institute thanks you for your participation" }
 add { id = "spire", name = "The Spire", group = "links", palette = "spire", par = 16, super = 10, make = grown("spire"), motto = "One wall, one hole, a long way up" }
 add { id = "hills", name = "The Hills", group = "expedition", palette = "hills", par = 20, super = 15, make = grown("hills"), motto = "Seventeen holes on ground nobody has walked before" }
 add { id = "ponds", name = "The Ponds", group = "expedition", palette = "ponds", par = 22, super = 16, make = grown("ponds"), motto = "Who knows what creatures lurk in the shallows?" }

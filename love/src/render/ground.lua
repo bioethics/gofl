@@ -13,7 +13,7 @@ local CHUNK = 1600
 
 function R.load()
   soilShader = lg.newShader([[
-    extern vec3 a; extern vec3 b; extern vec3 tint; extern float top; extern float flatness;
+    extern vec3 a; extern vec3 b; extern vec3 tint; extern float top; extern float flatness; extern float built;
     varying vec2 wp;
     #ifdef VERTEX
     vec4 position(mat4 m, vec4 p) { wp = p.xy; return m * p; }
@@ -21,7 +21,15 @@ function R.load()
     #ifdef PIXEL
     float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float n(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h(vec2(i, 1.0)), h(vec2(i + 1.0, 1.0)), f); }
+    vec4 panels(float alpha) {                              // plain enamel panels, 200 px square
+      vec2 q = wp / 200.0;
+      vec2 e = (0.5 - abs(fract(q) - 0.5)) * 200.0;
+      vec3 col = mix(a, b, smoothstep(-280.0, 600.0, wp.y - top)) * (1.0 + (h(floor(q) + 0.5) - 0.5) * 0.05);
+      col *= 1.0 - 0.16 * (1.0 - smoothstep(0.7, 1.7, min(e.x, e.y)));
+      return vec4(col * tint, alpha);
+    }
     vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) {
+      if (built > 0.5) return panels(c.a);
       float y = wp.y - top + (n(wp.x * 0.004) - 0.5) * 120.0 + (n(wp.x * 0.017 + 7.0) - 0.5) * 26.0;
       float d = clamp(y / 640.0, 0.0, 1.0);
       float band = floor(d * 7.0) / 6.0;
@@ -38,7 +46,7 @@ function R.load()
     #endif]])
   turfShader = lg.newShader([[
     #define TURF 46.0
-    extern vec3 tint; extern vec3 edge; extern float time; extern vec3 stripe; extern float lush;
+    extern vec3 tint; extern vec3 edge; extern float time; extern vec3 stripe; extern float lush; extern float built;
     varying float kind;
     #ifdef VERTEX
     attribute float Kind;
@@ -101,6 +109,11 @@ function R.load()
         col = mix(vec3(0.72, 0.24, 0.30), vec3(0.86, 0.36, 0.40), step(abs(v - 0.55) * 2.0 + q, 0.72));
         col = mix(col, vec3(1.0, 0.86, 0.80), 1.0 - smoothstep(0.10, 0.18, v));
         if (v > 0.88) col *= 0.65;
+      } else if (built > 0.5) {                           // a pressed steel edging
+        float d = v * 14.0;
+        col = mix(col * 1.18, col * 0.62, smoothstep(5.0, 6.0, d));
+        col = mix(col, vec3(1.0), 0.35 * (1.0 - smoothstep(1.0, 2.0, d)));
+        al = 1.0 - smoothstep(7.0, 8.0, d);
       } else {                                            // bare rock lip
         if (v > 0.4 + 0.5 * n(s * 0.12)) al = 0.0;
         col *= 1.0 + 0.25 * (1.0 - smoothstep(0.1, 0.2, v));
@@ -441,7 +454,7 @@ function R:soil(view, tint, alpha)
   local pal = self.pal
   local a, b = U.hex(pal.soil[1]), U.hex(pal.soil[2])
   soilShader:send("a", { a[1], a[2], a[3] }); soilShader:send("b", { b[1], b[2], b[3] })
-  soilShader:send("tint", tint); soilShader:send("flatness", 1)
+  soilShader:send("tint", tint); soilShader:send("flatness", 1); soilShader:send("built", pal.built and 1 or 0)
 end
 
 -- What the greenkeepers never found.
@@ -457,7 +470,21 @@ local buried = {
   function() lg.ellipse("fill", 0, 0, 15, 11); lg.polygon("fill", 10, -7, 25, -3, 25, 4, 10, 8) end,                                         -- skull of something with a beak
   function() lg.polygon("fill", -4, -16, 4, -16, 5, -6, 8, -2, 8, 16, -8, 16, -8, -2, -5, -6) end,                                          -- ginger beer, empty
 }
+-- Inside the Institute there is nothing in the walls but the number of the chamber, large.
+function R:stencils(view, tint)
+  local geo = self.w.geo
+  local c = U.shade(U.hex(self.pal.soil[1]), -0.3)
+  for i, k in ipairs(self.w.cups) do
+    if k.x > view.x1 - 200 and k.x < view.x2 + 200 then
+      local top = k.y                                       -- low enough to clear any drop beside the green
+      for d = -90, 90, 30 do top = max(top, geo:groundY(k.x + d)) end
+      if top < k.y + 260 then G.text(("%02d"):format(i), k.x, top + 60, "caps", 104, { c[1] * tint[1], c[2] * tint[2], c[3] * tint[3] }, { align = "center", track = 6, alpha = 0.55 }) end
+    end
+  end
+end
+
 function R:hoard(view, tint)
+  if self.pal.built then return self:stencils(view, tint) end
   local c = U.hex(self.pal.soil[2])
   local lum = U.luma(U.hex(self.pal.soil[1]))
   for i = floor(view.x1 / 430) - 1, floor(view.x2 / 430) + 1 do
@@ -541,7 +568,7 @@ end
 function R:ready(t, tint)
   local e, s = U.hex(self.pal.edge), U.hex(self.pal.turf[2])
   turfShader:send("tint", tint); turfShader:send("edge", { e[1], e[2], e[3] }); turfShader:send("stripe", { s[1], s[2], s[3] })
-  turfShader:send("time", t); turfShader:send("lush", self.lush and 1 or 0)
+  turfShader:send("time", t); turfShader:send("lush", self.lush and 1 or 0); turfShader:send("built", self.pal.built and 1 or 0)
 end
 
 function R:wavy(pts, closed, view, inverse)                          -- rippling cloth moves, so its strip is cut afresh every frame

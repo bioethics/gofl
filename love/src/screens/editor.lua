@@ -32,7 +32,7 @@ local surfaces = { { 0, "Turf" }, { 1, "Rough" }, { 2, "Ice" }, { 9, "Rubber" },
 local surfInk = { [0] = "#5ba351", [1] = "#2f7040", [2] = "#a9dcea", [9] = "#c8485a", [6] = "#2a9aa6", [7] = "#8a50a0", [8] = "#c86a48", [3] = "#4fb8c8", [4] = "#6a7478", [5] = "#d02a30" }
 local liquids = { { "water", "Water", "#4f9fae" }, { "sand", "Sand", "#e3cb90" }, { "lava", "Lava", "#ff7a3a" }, { "void", "Void", "#6a3fb0" }, { "ink", "Ink", "#26221e" } }
 local scenes = { "links", "hills", "ponds", "desert", "mars", "polarity", "underground", "storm", "windward", "tropicalia", "cartography", "vault" }
-local sceneNames = { links = "Seaside links", hills = "Rolling hills", ponds = "Willow ponds", desert = "Desert", mars = "Mars", polarity = "Aurora", underground = "Cavern", storm = "End of days", windward = "Alpine", tropicalia = "Tropicália", cartography = "Old map", vault = "Vault" }
+local sceneNames = { links = "Seaside links", hills = "Rolling hills", ponds = "Willow ponds", desert = "Desert", mars = "Mars", polarity = "Aurora", underground = "Cavern", storm = "End of days", windward = "Alpine", tropicalia = "Tropicália", cartography = "Old map", vault = "Research institute" }
 
 local lvl, file, world, scene, tool, cam, hot, drag, sel, surf, fluid, thing, group, undo, redo, dirty, fresh, builtAt, cost, saved, said, course, leaving, rects
 local t = 0

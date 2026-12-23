@@ -1,4 +1,4 @@
-"""python paint.py [scene ...] [--preview DIR] [--out DIR]
+"""python paint.py [scene ...] [--preview DIR [--at x,x]] [--dry]
 
 Paints the scenery in scenes.py and writes it to assets/scenes, with
 data/scenery.lua to say how the sheets stack. Needs numpy, numba and pillow.
@@ -25,7 +25,7 @@ def save(img, path, flat=True):
     return os.path.getsize(path), err
 
 
-def preview(scene, path, positions=(300, 1500)):
+def preview(scene, path, positions):
     w, h = 1280, 720
     hz = h * 0.6
     out = []
@@ -82,7 +82,8 @@ def main():
     args = sys.argv[1:]
     pv = args[args.index('--preview') + 1] if '--preview' in args else None
     dry = '--dry' in args
-    names = [a for i, a in enumerate(args) if not a.startswith('--') and (i == 0 or args[i - 1] != '--preview')]
+    at = [int(v) for v in args[args.index('--at') + 1].split(',')] if '--at' in args else (300, 1500)
+    names = [a for i, a in enumerate(args) if not a.startswith('--') and (i == 0 or args[i - 1] not in ('--preview', '--at'))]
     import scenes
     os.makedirs(ROOT + '/assets/scenes', exist_ok=True)
     os.makedirs(ROOT + '/data/scenery', exist_ok=True)
@@ -97,7 +98,7 @@ def main():
             continue
         sc = scenes.SCENES[n]()
         if pv:
-            preview(sc, os.path.join(pv, 'pv-' + n + '.png'))
+            preview(sc, os.path.join(pv, 'pv-' + n + '.png'), at)
         size = 0
         if not dry:
             rows = []

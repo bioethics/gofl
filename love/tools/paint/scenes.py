@@ -1,6 +1,7 @@
 """What each course looks out on. Every function returns sky inks, a sun, and sheets back to front."""
 import math
 import numpy as np
+from PIL import Image, ImageDraw
 from engine import *
 from engine import _blobs, _blit, _round, _hash2
 
@@ -1001,135 +1002,170 @@ def charts():
     return dict(sky=['#efe4ca', '#f3e9d2', '#f5edd9', '#f5edd9'], sun=None, layers=out)
 
 
-# ── The Vault: a banking hall after hours ────────────────────────────
-MARBLE = inks('#0e1626', '#18253c', '#273a58', '#3d567a', '#6581a0')
-BRONZE = inks('#2a1c1a', '#573a26', '#94683a', '#cfa050', '#f7e0a0')
-AMBER = inks('#1d2234', '#4a3a3a', '#8d6440', '#d09a54', '#ffe2a2')
+# ── The Vault: a research institute, about 1962 ──────────────────────
+class Flat:
+    """A sheet of cut paper: flat shapes in virtual px, wrapping at PERIOD."""
+    Q = PRINT * 2
+
+    def __init__(self, high, top):
+        self.top, self.H = top, high
+        self.im = Image.new('RGBA', (int(round(PERIOD * self.Q)), int(high * self.Q)))
+        self.lamps = []
+
+    def _each(self, x1, x2):
+        return [o for o in (-PERIOD, 0, PERIOD) if x2 + o > 0 and x1 + o < PERIOD]
+
+    def _put(self, box, paint, a):
+        """Paint through a patch, so translucent shapes blend instead of cutting holes."""
+        q = self.Q
+        for o in self._each(box[0], box[2]):
+            x0, y0 = int((box[0] + o) * q) - 2, int(box[1] * q) - 2
+            m = Image.new('L', (int((box[2] - box[0]) * q) + 5, int((box[3] - box[1]) * q) + 5))
+            c = paint(ImageDraw.Draw(m), lambda x, y: ((x + o) * q - x0, y * q - y0))
+            tile = Image.new('RGBA', m.size, c)
+            tile.putalpha(m.point(lambda v: int(v * a)))
+            self.im.alpha_composite(tile.crop((max(0, -x0), max(0, -y0)) + m.size), (max(0, x0), max(0, y0)))
+
+    def poly(self, c, pts, a=1.0):
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        self._put((min(xs), min(ys), max(xs), max(ys)), lambda d, t: (d.polygon([t(*p) for p in pts], fill=255), c)[1], a)
+
+    def disc(self, c, x, y, r, ry=None, a=1.0):
+        ry = ry or r
+        self._put((x - r, y - ry, x + r, y + ry), lambda d, t: (d.ellipse([*t(x - r, y - ry), *t(x + r, y + ry)], fill=255), c)[1], a)
+
+    def rect(self, c, x, y, w, h, r=0, a=1.0):
+        self._put((x, y, x + w, y + h), lambda d, t: (d.rounded_rectangle([*t(x, y), *t(x + w, y + h)], r * self.Q, fill=255), c)[1], a)
+
+    def line(self, c, pts, w, a=1.0):
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        self._put((min(xs) - w, min(ys) - w, max(xs) + w, max(ys) + w), lambda d, t: (d.line([t(*p) for p in pts], fill=255, width=int(w * self.Q), joint='curve'), c)[1], a)
+
+    def within(self, mask, c, paint):
+        """Shade confined to a disc: mask is (x, y, r); paint draws in white on black."""
+        x, y, r = mask
+        def f(d, t):
+            paint(d, t)
+            m = d._image
+            clip = Image.new('L', m.size); ImageDraw.Draw(clip).ellipse([*t(x - r, y - r), *t(x + r, y + r)], fill=255)
+            m.paste(Image.fromarray(np.minimum(np.asarray(m), np.asarray(clip))))
+            return c
+        self._put((x - r, y - r, x + r, y + r), f, 1.0)
+
+    def finish(self):
+        im = self.im.resize((4096, int(self.H * PRINT)), Image.BOX)
+        return np.asarray(im, np.float32) / 255
 
 
-def rounded(x, r):
-    """The bulge of a column r wide."""
-    return np.sqrt(np.clip(1 - (x / r) ** 2, 0, 1)) * r
-
-
-def arch(x, y, w, spring):
-    """Signed px inside a round-headed opening w to each side, springing at y = spring."""
-    return np.where(y > spring, w - np.abs(x), w - np.sqrt(x * x + (y - spring) ** 2))
+def golfball(s, x, y, r, lit_, shade_, dim, rows):
+    """A disc, a crescent of shadow, and just enough dimples."""
+    s.disc(lit_, x, y, r)
+    def crescent(d, t):
+        d.rectangle([0, 0, *d.im.size], fill=255)
+        d.ellipse([*t(x - r * 0.86, y - r * 1.12), *t(x + r * 1.12, y + r * 0.80)], fill=0)
+    s.within((x, y, r), shade_, crescent)
+    def dimples(d, t):
+        for i in range(rows):
+            la = ((i + 0.5) / rows - 0.5) * math.pi
+            n = max(1, round(math.cos(la) * rows))
+            for j in range(n):
+                lo = ((j + 0.5) / n - 0.5) * math.pi
+                px, py = x + math.cos(la) * math.sin(lo) * r, y + math.sin(la) * r
+                w, h = r / rows * 0.92 * max(0.16, math.cos(lo)), r / rows * 0.92 * max(0.16, math.cos(la))
+                d.ellipse([*t(px - w, py - h), *t(px + w, py + h)], fill=110)
+    s.within((x, y, r), dim, dimples)
 
 
 @scene
 def vault():
-    out = []
+    deep, wall_, niche, mid, pale, mint, cream = '#17323b', '#1f424b', '#2a545b', '#3f7476', '#86b3a8', '#b9e0cc', '#f1ead0'
+    coral, amber, dark = '#c0624a', '#cf9d50', '#122832'
+    n = 5
+    B = PERIOD / n
 
-    def coat(s, v, warm, metal=None, soft=0.3):
-        """Moonlit marble, warmed in steps wherever a lamp reaches it, with bronze where asked."""
-        c = tones(v, MARBLE, soft)
-        c = over(c, tones(v * 0.45 + warm * 1.15, AMBER, soft), smooth(warm, 0.05, 0.5))
-        if metal is not None:
-            c = over(c, tones(v * 0.62 + warm * 0.75 + 0.1, BRONZE, soft), metal)
-        return c
+    # the far wall: five rounded niches, one large idea in each
+    s = Flat(780, 640)
+    s.rect(wall_, -10, -10, PERIOD + 20, 800)
+    s.rect(deep, -10, -10, PERIOD + 20, 150)
+    fl = 684
+    mid_y = 452
+    for q in range(n):
+        x = (q + 0.5) * B
+        s.rect(niche, x - 215, 214, 430, 560, 90)
+    s.rect(deep, -10, fl, PERIOD + 20, 200)
+    s.rect(mid, -10, fl, PERIOD + 20, 4, a=0.6)
 
-    # the far wall: tall windows, and every so often the door everybody has heard about
-    s = Relief(PERIOD, 780, 640, 5)
-    x, k = s.bay(8)
-    door = (k % 4 == 1)
-    y0 = 640
-    fl = 40.0
-    A = arch(x, s.y, 104, 330)
-    win = np.where(door, -1.0, A)
-    s.h += np.where(win > 0, -26.0, 0) + smooth(-np.abs(win + 9), -9, -7) * 9
-    s.h += smooth(np.abs(x), 158, 160) * 14                                      # pilasters
-    s.h += smooth(-np.abs(s.y - 150), -16, -14) * 22 + smooth(-np.abs(s.y - 122), -9, -7) * 34 + smooth(-s.y, -96, -94) * 18
-    s.h += smooth(-np.abs(s.y - (y0 + fl - 34)), -12, -10) * 12
-    d = np.sqrt(x * x + (s.y - 452) ** 2) / 0.9
-    ang = np.arctan2(s.y - 452, x)
-    dr = np.where(door, d, 1e4)
-    frame = smooth(-np.abs(dr - 176), -16, -14)
-    leaf = smooth(-dr, -154, -152)
-    s.h = np.where(leaf > 0.5, 6 + smooth(-np.abs(dr - 140), -12, -10) * 12 + smooth(-dr, -98, -96) * 8 + smooth(-dr, -40, -38) * 14, s.h)
-    s.h = np.where(frame > 0.5, 26 - np.abs(dr - 176) * 0.5, s.h)
-    spoke = np.where(door, np.abs(np.sin(ang * 4)) * dr, 1e4) < 5.5
-    s.h = np.where(spoke & (dr < 92), 34, s.h)
-    s.h = np.where(np.abs(dr - 92) < 6, 36 - np.abs(dr - 92), s.h)
-    bolt = np.where(door, np.hypot((((ang / (2 * math.pi) * 20) % 1) - 0.5) * 2 * math.pi / 20 * 140, dr - 140), 1e4)
-    s.h = np.where(bolt < 7, 20 + rounded(bolt, 7), s.h)
-    s.h = s.h.astype(np.float32)
-    s.light(ao=22, reach=60)
-    warm = np.zeros_like(s.h)
-    for q in (1, 5):
-        warm += s.lamp((q + 0.5) / 8, 452, 150, 190) * 0.8
-    for q in range(8):
-        warm += s.lamp(q / 8, 372, 54, 46) * 0.9
-    v = (0.1 + s.lam * (0.35 + 0.65 * s.shadow) * 0.62) * s.ao + s.fbm(90, 4, 3) * 0.05
-    v = v * (0.5 + 0.5 * smooth(s.y, 60, 420))
-    vein = smooth(s.fbm(150, 5, 8, mode='ridge'), 0.86, 0.9) * 0.1
-    metal = np.maximum(np.maximum(frame, leaf), np.maximum(smooth(-np.abs(win + 9), -8, -7), smooth(-np.abs(s.y - 122), -4, -3)))
-    c = coat(s, v + vein, warm, metal)
-    # windows: moonlit glass with a sunburst fanlight
-    rr = np.sqrt(x * x + (s.y - 330) ** 2)
-    an = np.arctan2(330 - s.y, x)
-    glass = tones(0.35 + 0.5 * smooth(s.y, 640, 200) + 0.12 * s.fbm(200, 2, 4), inks('#1c3352', '#2f5478', '#5688a4', '#a4cdd2'))
-    bars = (np.abs(((x + 104) / 34.7) % 1 - 0.5) > 0.45) | (np.abs(((s.y - 330) / 62) % 1 - 0.5) > 0.475)
-    fan = (np.abs(np.sin(an * 4.5)) * rr < 2.2) | (np.abs(rr - 40) < 2) | (np.abs(rr - 72) < 1.4)
-    lead = np.where(s.y > 330, bars, fan)
-    glass = over(glass, rgb('#101c30'), lead)
-    glass = over(glass, rgb('#0c1626'), smooth(-win, -9, -4) * 0.6)
-    c = over(c, glass, win > 1)
-    c = over(c, rgb('#ffeebc'), (np.hypot((s.x + PERIOD / 16) % (PERIOD / 8) - PERIOD / 16, (s.y - 372) * 0.7) < 7))
-    # floor: a polished strip with everything in it upside down
-    f0 = int((y0 + fl) * K)
-    n = s.H - f0
-    ys = np.arange(n)
-    src = c[np.clip(f0 - 1 - (ys * 1.5).astype(int), 0, f0)]
-    tile = ((s.x / PERIOD * 32 + (ys[:, None] / K) ** 0.72 * 0.24) % 1 < 0.5) ^ ((s.x / PERIOD * 32 - (ys[:, None] / K) ** 0.72 * 0.24) % 1 < 0.5)
-    floor = over(np.broadcast_to(rgb('#131d31'), src.shape), rgb('#22324d'), tile)
-    c[f0:] = floor + (src - floor) * (0.5 * np.clip(1 - ys / n * 0.8, 0, 1))[:, None, None]
-    s.rgb = c
-    out.append(dict(img=s.finish(), p=0.06, top=640, lamps=[], cap=[0.05, 0.08, 0.14]))
+    x = 0.5 * B                                              # the detector
+    for r, c in ((172, mid), (150, wall_), (138, coral), (104, wall_), (94, mid), (60, wall_), (46, pale), (26, mint)):
+        s.disc(c, x, mid_y, r)
+    for j in range(12):
+        t = (j + 0.5) * math.pi / 6
+        s.line(niche, [(x + math.cos(t) * 149, mid_y + math.sin(t) * 149), (x + math.cos(t) * 174, mid_y + math.sin(t) * 174)], 6)
+    s.lamps.append([x, mid_y - 640, 0, 60, 1])
 
-    # an arcade in front of it
-    s = Relief(PERIOD, 1050, 660, 9)
-    x, k = s.bay(6)
-    P6 = PERIOD / 6
-    A = arch(x, s.y, 166, 300)
-    pier = P6 / 2 - np.abs(x)
-    shaft = 34.0
-    s.h += np.where(A < 0, 20, 0)
-    s.h += smooth(-np.abs(A + 12), -12, -10) * 10
-    below = s.y > 318
-    col = below & (pier < shaft)
-    s.h = np.where(col, rounded(pier, shaft + 1) + 14 - np.abs(np.sin(np.arcsin(np.clip(pier / shaft, 0, 1)) * 7)) * 3.0, np.where(below & (A < 0), 8, s.h))
-    for yy, hh, ww in ((306, 12, 60), (322, 6, 48), (332, 4, 42), (708, 10, 48), (724, 12, 58)):
-        s.h = np.where((np.abs(s.y - yy) < hh) & (pier < ww), 52 - np.abs(s.y - yy) * 0.8 - (pier / ww) ** 4 * 14, s.h)
-    s.h += smooth(-np.abs(s.y - 96), -12, -10) * 16 + smooth(-np.abs(s.y - 70), -7, -5) * 26
-    s.h = s.h.astype(np.float32)
-    solid = (A < 0) & (~below | (pier < 60)) & ~((pier > shaft) & (s.y > 338) & (s.y < 698)) & ~((pier > 48) & (s.y > 318) & (s.y < 712))
-    floory = 736
-    s.a = np.where(solid | (s.y > floory), 1.0, 0.0).astype(np.float32)
-    s.light(ao=20, reach=60)
-    warm = np.zeros_like(s.h)
-    for q in range(6):
-        warm += s.lamp(q / 6, 412, 78, 92) * 1.3
-    v = (0.06 + s.lam * (0.35 + 0.65 * s.shadow) * 0.6) * s.ao + s.fbm(120, 4, 3) * 0.045
-    v *= 0.45 + 0.55 * smooth(s.y, 40, 420)
-    metal = np.where((pier < 62) & (((np.abs(s.y - 322) < 6)) | (np.abs(s.y - 332) < 4) | (np.abs(s.y - 708) < 10)), 1.0, 0) + smooth(-np.abs(A + 12), -4, -3) * (s.y < 306)
-    c = coat(s, v + smooth(s.fbm(170, 5, 8, mode='ridge'), 0.86, 0.9) * 0.08, warm, np.clip(metal, 0, 1))
-    lampx = np.abs(pier)
-    shade = (lampx < 11 + (s.y - 412) * -0.18) & (np.abs(s.y - 430) < 24)
-    c = over(c, tones(0.9 - lampx / 15, BRONZE), shade)
-    c = over(c, rgb('#fff2c8'), (np.hypot(lampx, (s.y - 404) * 1.1) < 13) & (s.y < 407))
-    f0 = int(floory * K); n = s.H - f0; ys = np.arange(n)
-    t = (ys[:, None] / K) ** 0.72 * 0.16
-    tile = ((s.x / PERIOD * 20 + t) % 1 < 0.5) ^ ((s.x / PERIOD * 20 - t) % 1 < 0.5)
-    floor = over(np.broadcast_to(rgb('#101a2d'), (n, s.W, 3)), rgb('#1f2f4a'), tile)
-    r = np.clip(f0 - 1 - (ys * 1.35).astype(int), 0, f0)
-    floor = floor + (c[r] - floor) * (s.a[r] * 0.5 * np.clip(1 - ys / n * 1.1, 0, 1)[:, None])[..., None]
-    pool = np.exp(-((((s.x + P6 / 2) % P6) - P6 / 2) / 110) ** 2 - ((ys[:, None] / K - 34) / 30) ** 2)
-    floor = over(floor, rgb('#8d6440'), np.floor(pool * 4) / 4 * 0.4)
-    c[f0:] = floor
-    s.rgb = c
-    out.append(dict(img=s.finish(), p=0.14, top=660, lamps=[], cap=[0.045, 0.07, 0.12]))
-    return dict(sky=['#0e1626', '#18253c', '#273a58', '#273a58'], sun=None, layers=out)
+    x = 1.5 * B                                              # glassware
+    base = 612
+    s.rect(mid, x - 175, base, 350, 10, 5)
+    def flask(cx, w, h, neck, c):
+        tilt = lambda y: neck + (w - neck) * min(1, max(0, (y - (base - h * 0.66)) / (h * 0.66)))
+        s.poly(pale, [(cx - neck, base - h), (cx + neck, base - h), (cx + neck, base - h * 0.66), (cx + w, base), (cx - w, base), (cx - neck, base - h * 0.66)], 0.42)
+        y = base - h * 0.36
+        s.poly(c, [(cx - tilt(y), y), (cx + tilt(y), y), (cx + w, base), (cx - w, base)])
+        s.rect(pale, cx - neck - 7, base - h - 8, neck * 2 + 14, 11, 5)
+    flask(x - 84, 84, 250, 21, coral)
+    s.rect(pale, x + 20, base - 300, 44, 300, 22, a=0.42); s.rect(amber, x + 20, base - 170, 44, 170, 22); s.rect(amber, x + 20, base - 170, 44, 40); s.rect(pale, x + 13, base - 306, 58, 11, 5)
+    s.disc(pale, x + 122, base - 52, 52, a=0.42); s.rect(pale, x + 108, base - 176, 28, 80, a=0.42); s.rect(pale, x + 101, base - 182, 42, 11, 5)
+    s.within((x + 122, base - 52, 52), mint, lambda d, t: d.rectangle([*t(x + 60, base - 56), *t(x + 190, base + 10)], fill=255))
+    for cx, y, w, h, m in ((x - 84, base - 10, 60, 74, 4), (x + 42, base - 14, 14, 144, 4), (x + 122, base - 10, 30, 40, 3)):
+        for j in range(m):
+            s.lamps.append([cx + w * (((j * 37 + 11) % 20) / 10 - 1) * 0.6, y - 640, 2.0 + (j * 7 % 3) * 1.1, h, 2])
+
+    x = 2.5 * B                                              # the Ball
+    s.poly(coral, [(x - 96, 566), (x + 96, 566), (x + 128, fl), (x - 128, fl)]); s.poly('#a0503f', [(x - 96, 566), (x - 40, 566), (x - 62, fl), (x - 128, fl)])
+    golfball(s, x, mid_y - 14, 158, '#a9c6b6', '#7ba298', '#4d7f7c', 9)
+
+    x = 3.5 * B                                              # a dial, creeping up
+    s.disc(mid, x, mid_y, 168); s.disc('#a9c6b6', x, mid_y, 150)
+    for j in range(9):
+        t = math.pi * (0.80 + j / 8 * 1.40)
+        r1 = 108 if j % 4 == 0 else 120
+        s.line(deep if j < 6 else coral, [(x + math.cos(t) * r1, mid_y + math.sin(t) * r1), (x + math.cos(t) * 134, mid_y + math.sin(t) * 134)], 9 if j % 4 == 0 else 6)
+    s.lamps.append([x, mid_y - 640, 104, 7, 3])
+
+    x = 4.5 * B                                              # the atom, as understood by golfers
+    for j in range(3):
+        t = j * math.pi / 3 + math.pi / 2
+        p = [(math.cos(a) * 172, math.sin(a) * 58) for a in np.linspace(0, 2 * math.pi, 90)]
+        s.line('#6b9a94', [(x + a * math.cos(t) - b * math.sin(t), mid_y + a * math.sin(t) + b * math.cos(t)) for a, b in p], 6)
+        s.lamps.append([x, mid_y - 640, 172, 58, 4, round(t, 3)])
+    golfball(s, x, mid_y, 44, '#a9c6b6', '#7ba298', '#4d7f7c', 5)
+    out = [dict(img=s.finish(), p=0.06, top=640, lamps=s.lamps, cap=[float(v) for v in rgb(deep)])]
+
+    # in front: lily-pad columns, and lamps hung between them
+    s = Flat(1050, 660)
+    n, floory = 4, 736
+    C = PERIOD / n
+    s.rect(dark, -10, floory, PERIOD + 20, 400)
+    s.rect('#1b3a43', -10, floory, PERIOD + 20, 5)
+    for q in range(n):
+        x = (q + 0.5) * C
+        for w, a in ((190, 0.30), (130, 0.35), (74, 0.45)):
+            s.disc('#2a545b', x, floory + 52, w, w * 0.13, a=a)
+        s.rect('#0f222b', x - 1.6, -10, 3.2, 320)
+        for r, a in ((92, 0.05), (62, 0.08), (38, 0.12)):
+            s.disc(cream, x, 324, r, a=a)
+        s.disc(cream, x, 324, 19); s.rect('#0f222b', x - 9, 298, 18, 9, 3)
+        x = q * C
+        flare = [(13 + 9 * v + 152 * max(0, (v - 0.72) / 0.28) ** 3.2, floory - v * (floory - 228)) for v in np.linspace(0, 1, 60)]   # slim at the floor, a saucer at the top
+        side = lambda k: [(x + k * w, y) for w, y in flare]
+        s.poly(dark, side(-1) + side(1)[::-1])
+        s.poly('#1b3a43', [(x + w * 0.38, y) for w, y in flare] + side(1)[::-1])
+        s.rect(dark, x - 182, 210, 364, 20, 8); s.rect('#1b3a43', x + 4, 210, 178, 20, 8)
+        s.rect(dark, x - 24, floory - 8, 48, 14, 4)
+        s.rect('#0d1e26', x - 13, floory + 5, 26, 260, a=0.55)
+    s.rect(dark, -10, -10, PERIOD + 20, 160)
+    out.append(dict(img=s.finish(), p=0.14, top=660, lamps=[], cap=[float(v) for v in rgb(dark)]))
+    return dict(sky=[deep, wall_, niche, niche], sun=None, layers=out)
 
 
 # ── The Spire: inside a very tall idea ───────────────────────────────
