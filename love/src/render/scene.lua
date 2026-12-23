@@ -31,7 +31,7 @@ function S.new(world, palette, o)
   s.day = s.o.day or 0.1
   s.prev = { x = world.ball.x, y = world.ball.y, a = 0 }
   s.squash = 0
-  s:plant()
+  s:plant(); s:mounts()
   world:on(function(...) s:hear(...) end)
   return s
 end
@@ -151,6 +151,38 @@ function S:plant()
       for _, o in ipairs(w.objects) do if abs(o.x - x) < o.R + 60 and abs(o.y - y) < o.R + 160 then clear = false end end
       if clear and (abs(w.geo:groundY(x - 20) - y) > 14 or abs(w.geo:groundY(x + 20) - y) > 14 or w.geo:roofAbove(x, y) > y - 260) then clear = false end
       if clear then self.verge[#self.verge + 1] = { x = x, kind = kinds[floor(hash(i, 93) * #kinds) + 1], s = 0.75 + hash(i, 94) * 0.6, i = i } end
+    end
+  end
+end
+
+-- Portals and turrets are bolted to whatever solid thing is behind them; o.mount says how far back it is.
+function S:mounts()
+  local w = self.w
+  local walls = {}
+  for _, e in ipairs(w.geo.segs) do walls[#walls + 1] = { e.a[1], e.a[2], e.b[1], e.b[2] } end
+  for _, o in ipairs(w.objects) do
+    if o.def.shape ~= "field" and not o.moves and not o.spin and (o.verts or o.w) then
+      local v = o.verts or { -o.w / 2, -o.h / 2, o.w / 2, -o.h / 2, o.w / 2, o.h / 2, -o.w / 2, o.h / 2 }
+      local c, s, n = cos(o.a), sin(o.a), #v
+      local function at(i) i = (i - 1) % n + 1; return o.x + v[i] * c - v[i + 1] * s, o.y + v[i] * s + v[i + 1] * c end
+      for i = 1, n, 2 do local ax, ay = at(i); local bx, by = at(i + 2); walls[#walls + 1] = { ax, ay, bx, by } end
+    end
+  end
+  for _, o in ipairs(w.objects) do
+    if o.def.portal or o.def.turret then
+      local dx, dy = -cos(o.a), -sin(o.a)
+      if o.def.turret then dx, dy = dy, -dx end
+      local best = o.def.portal and o.r * 0.4 + 50 or o.r * 2.4
+      o.mount = nil
+      for _, q in ipairs(walls) do
+        local ex, ey = q[3] - q[1], q[4] - q[2]
+        local den = dx * ey - dy * ex
+        if abs(den) > 1e-6 then
+          local px, py = q[1] - o.x, q[2] - o.y
+          local d, u = (px * ey - py * ex) / den, (px * dy - py * dx) / den
+          if d >= 0 and d < best and u >= 0 and u <= 1 then best = d; o.mount = d end
+        end
+      end
     end
   end
 end
@@ -331,7 +363,9 @@ function S:tee(view)
   local x, y = w.geo.teeX, w.geo.teeY
   if x < view.x1 - 200 or x > view.x2 + 100 then return end
   for _, s in ipairs({ -30, 30 }) do G.set(shade(hex(self.pal.accent), -0.2)); lg.circle("fill", x + s, y - 4, 5); G.set(self.pal.accent); lg.circle("fill", x + s - 0.6, y - 4.8, 4) end
-  local bx, by = x - 96, w.geo:groundY(x - 96)
+  local bx = x - 96
+  while bx < x - 60 and abs(w.geo:groundY(bx - 40) - y) > 30 do bx = bx + 6 end      -- not through the wall, if there's a wall
+  local by = w.geo:groundY(bx)
   if by < math.huge and abs(by - y) < 40 then
     G.set("#5a4330"); lg.rectangle("fill", bx - 24, by - 46, 4, 50); lg.rectangle("fill", bx + 20, by - 46, 4, 50)
     G.set("#7a2c2c"); lg.rectangle("fill", bx - 34, by - 62, 68, 34, 3); G.set("#f4ecd8"); lg.setLineWidth(1.2); lg.rectangle("line", bx - 31, by - 59, 62, 28, 2)

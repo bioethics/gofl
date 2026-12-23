@@ -136,6 +136,41 @@ function liquid(w, terrain) {
   return r;
 }
 
+// Last touches by hand: things that snapped to just beside what they were meant to touch.
+// Each names a thing by where it landed, and says what to change.
+const NUDGE = {
+  vault: {
+    objects: [
+      ['girder', 2040, 400, { x: 2045 }], ['girder', 1850, 110, { x: 1855, w: 410 }],        // the shelf and its post, against the step
+      ['fan-cube', 3220, 550, { x: 3190 }], ['fan-cube', 12130, 310, { x: 12110 }], ['fan-cube', 18060, 500, { x: 18070 }],   // fans, backs to the wall
+      ['girder', 5380, 300, { x: 5395 }],                                                    // clear of the shaft's edge
+      ['fan-cube', 5670, 240, { x: 5640, y: 270 }], ['fan-cube', 8740, 360, { x: 8730 }],
+      ['glass', 6410, 370, { x: 6412.5, h: 145 }], ['glass', 6630, 370, { x: 6632.5, h: 235 }],
+      ['glass', 4260, 560, { x: 4255 }], ['glass', 17660, 540, { x: 17650 }],                // panes under the middle of the roof's tip
+      ['girder', 12070, 310, { y: 305, h: 310 }],                                            // between its two hot boxes, not through them
+      ['girder', 13190, 50, { x: 13195 }], ['turret', 13150, 320, { x: 13155 }], ['girder', 13840, 10, { x: 13860, h: 520 }],
+      ['girder', 15420, 270, { x: 15425 }], ['girder', 16560, 540, { x: 16555 }],
+    ],
+    terrain: [[-140, 460], [[-140, 460], [-130, 460], [-90, 500], [-50, 460]]],               // a cradle for the first fan
+    ceiling: [[5680, 230], [[5640, 230], [5680, 270]]],                                      // and a bevel for the third
+  },
+};
+function nudge(L) {
+  const n = NUDGE[L.id];
+  if (!n) return L;
+  for (const [id, x, y, to] of n.objects) {
+    const o = L.objects.find(q => q.id === id && q.x === x && q.y === y);
+    if (!o) throw new Error(`nothing to nudge: ${L.id} ${id} ${x},${y}`);
+    Object.assign(o, to);
+  }
+  for (const k of ['terrain', 'ceiling']) if (n[k]) {
+    const [[x, y], put] = n[k], i = L[k].findIndex(p => p[0] === x && p[1] === y);
+    if (i < 0) throw new Error(`no ${k} corner at ${x},${y}`);
+    L[k].splice(i, 1, ...put);
+  }
+  return L;
+}
+
 const META = {
   'classic': 'classic', 'desert-469497699': 'desert', 'cube-vault': 'vault',
 };
@@ -151,6 +186,7 @@ for (const l of LEVELS) {
     liquids: (l.water || []).map(w => liquid(w, terrain)),
     objects: l.objects.map(object),
   };
+  nudge(L);
   let s = `-- ${l.name}: converted from levels.js by tools/convert_levels.js, then snapped to grid.\nreturn {\n`;
   for (const [k, v] of Object.entries(L)) if (v !== undefined) s += `  ${k} = ${lua(v, 1)},\n`;
   fs.writeFileSync(path.join(out, id + '.lua'), s + '}\n');

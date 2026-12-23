@@ -249,8 +249,14 @@ D["portal"] = function(o, t)
   local c = hex(second and pair[2] or pair[1])
   local r = o.r
   if not o.mate and not o.icon then c = hex("#8a8578") end
-  G.set(shade(STEEL, -0.35)); lg.rectangle("fill", -r * 0.4 - 7, -r * 1.05, 10, r * 2.1, 3)
-  G.set(BRASS); for _, s in ipairs({ -1, 1 }) do lg.circle("fill", -r * 0.4 - 2, s * r * 0.86, 3) end
+  if o.mount then                                         -- a plate on the wall, and two arms out to the ring
+    local m = o.mount
+    G.set(shade(STEEL, -0.15)); for _, s in ipairs({ -1, 1 }) do lg.rectangle("fill", -m, s * r * 0.55 - 4, max(0, m - r * 0.3), 8) end
+    G.set(shade(STEEL, -0.35)); lg.rectangle("fill", -m, -r * 0.8, 7, r * 1.6, 2)
+    G.set(BRASS); for _, s in ipairs({ -1, 1 }) do lg.circle("fill", -m + 3.5, s * r * 0.7, 2.2) end
+  else                                                    -- nothing behind it: clamped top and bottom
+    G.set(shade(STEEL, -0.35)); for _, s in ipairs({ -1, 1 }) do lg.rectangle("fill", -13, s * r - 5, 26, 10, 3) end
+  end
   G.set(shade(c, -0.55)); lg.ellipse("fill", 0, 0, r * 0.4, r, 40)
   for k = 0, 3 do
     local u = 1 - ((k / 4 + t * 0.45) % 1)
@@ -307,8 +313,9 @@ D["turret"] = function(o, t)
   G.set(RED); lg.rectangle("fill", r + 5, -7.5, 8, 15, 2)
   if tt.flash > 0 then G.set("#fff0b0", tt.flash / 7); G.icons.star(r + 24, 0, 16) end
   lg.pop()
-  G.set(shade(STEEL, -0.35)); lg.arc("fill", 0, r * 0.35, r, pi, pi * 2, 28); lg.rectangle("fill", -r * 1.1, r * 0.3, r * 2.2, r * 0.6, 3)
-  G.set(STEEL); lg.arc("fill", -1, r * 0.33, r * 0.92, pi, pi * 1.95, 28); lg.rectangle("fill", -r * 1.1, r * 0.3, r * 2.1, r * 0.42, 3)
+  local foot = max(r * 0.6, o.mount or r * 0.9)           -- down to whatever it's bolted to
+  G.set(shade(STEEL, -0.35)); lg.arc("fill", 0, r * 0.35, r, pi, pi * 2, 28); lg.rectangle("fill", -r * 1.1, r * 0.3, r * 2.2, foot - r * 0.3, 2)
+  G.set(STEEL); lg.arc("fill", -1, r * 0.33, r * 0.92, pi, pi * 1.95, 28); lg.rectangle("fill", -r * 1.1, r * 0.3, r * 2.1, foot - r * 0.48, 2)
   G.set(shade(STEEL, 0.4)); lg.arc("fill", -r * 0.25, r * 0.12, r * 0.4, pi, pi * 1.6, 14)
   local hot = tt.cd and tt.cd < 40 and not tt.quiet
   G.set(hot and "#ff5a3c" or "#ffd27a"); lg.circle("fill", 0, -r * 0.1, r * 0.16)
