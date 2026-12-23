@@ -155,4 +155,10 @@ console.log('facts', facts.length);
 // Polygon outlines for the sculpted props.
 const polys = {};
 for (const d of OBJECT_DEFS) if (d.verts) polys[d.id] = d.verts.flat();
+// Three of them were drawn freehand and nearly square. These are the squared versions.
+Object.assign(polys, {
+  'windmill': [-95,-7,-12,-12,-7,-95,7,-95,12,-12,95,-7,95,7,12,12,7,95,-7,95,-12,12,-95,7],
+  'ruins-big': [-68,48,-68,-40,-78,-40,-78,-54,78,-54,78,-40,68,-40,68,48,52,48,52,-40,28,-40,28,48,12,48,12,-40,-12,-40,-12,48,-28,48,-28,-40,-52,-40,-52,48],
+  'ruins-column': [-10,60,-10,-54,-26,-54,-26,-68,26,-68,26,-54,10,-54,10,60,26,60,26,74,-26,74,-26,60],
+});
 fs.writeFileSync(path.join(out, 'shapes.lua'), '-- Outlines of the sculpted props: flat {x,y,x,y,...} lists.\nreturn {\n' + Object.entries(polys).map(([k, v]) => `  ["${k}"] = ${lua(v)},`).join('\n') + '\n}\n');

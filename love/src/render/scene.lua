@@ -118,6 +118,7 @@ function S:hear(e, a, b, c)
   elseif e == "sink" then
     Sfx.play("sink"); fx:burst(30, a.x, a.y, { dir = -pi / 2, arc = 1.3, speed = 7, color = { "#f4ecd8", "#d9a441", "#b8352c", "#3f7a47", "#5fa8c8" }, r = 4, life = 90, g = 0.12, drag = 0.97, shape = "chip" }); fx:ring(a.x, a.y, 70, "#fff4d8", 30)
   elseif e == "paid" then Sfx.play("reward"); if b > 0 then fx:word("$" .. U.commas(b), a.x, a.y - 96, { size = 44, color = "#ffe08a", life = 110 }) else fx:word("Lovely", a.x, a.y - 96, { size = 40, color = "#ffe08a" }) end
+  elseif e == "house" then fx:word("The halfway house is open", a.x, a.y - 150, { size = 34, color = "#fff3d0", life = 170 })
   elseif e == "tee" or e == "respawn" then self.trail = {}
   end
 end
@@ -351,6 +352,49 @@ function S:tee(view)
   end
 end
 
+-- The halfway house, standing behind its green. The ground is drawn over its foundations.
+function S:findSite(c)
+  local w, best = self.w, 1e9
+  for off = -420, 420, 20 do
+    if abs(off) >= 140 then
+      local x, lo, hi = c.x + off, 1e9, -1e9
+      for q = -60, 60, 20 do local g = w.geo:groundY(x + q); lo, hi = min(lo, g), max(hi, g == math.huge and 1e9 or g) end
+      local cost = (hi - lo) * 6 + abs(off) + (off > 0 and 60 or 0)
+      for _, l in ipairs(w.liquids) do if x + 80 > l.x1 and x - 80 < l.x2 then cost = cost + 900 end end
+      for _, o in ipairs(w.objects) do if abs(o.x - x) < 190 and abs(o.y - lo) < 260 then cost = cost + 500 end end
+      for _, h in ipairs(w.cups) do if abs(h.x - x) < 100 then cost = cost + 900 end end
+      if cost < best then best, self.site = cost, x end
+    end
+  end
+  self.site = self.site or c.x - 170
+  return self.site
+end
+function S:house(view, open)
+  local w = self.w
+  local x = self.site or self:findSite(w.house)
+  if x < view.x1 - 120 or x > view.x2 + 120 then return end
+  local y = -math.huge
+  local lo = math.huge
+  for q = -60, 60, 20 do local g = w.geo:groundY(x + q); if g < math.huge then y = max(y, g); lo = min(lo, g) end end
+  if y == -math.huge then return end
+  y = max(lo, y - 26)
+  local wall, roof = "#efe4c8", shade(hex(self.pal.accent), -0.15)
+  G.set("#6b5140"); lg.rectangle("fill", x - 62, y - 4, 124, 60)
+  G.set(wall); lg.rectangle("fill", x - 56, y - 58, 112, 56)
+  G.set(shade(hex(wall), -0.12)); lg.rectangle("fill", x + 22, y - 58, 34, 56)
+  G.set(roof); lg.polygon("fill", x - 70, y - 56, x + 70, y - 56, x + 50, y - 92, x - 50, y - 92)
+  G.set(shade(roof, -0.25)); lg.polygon("fill", x + 26, y - 56, x + 70, y - 56, x + 50, y - 92, x + 26, y - 92)
+  G.set("#a5674a"); lg.rectangle("fill", x + 30, y - 110, 12, 24)
+  G.set(open and "#ffd88a" or "#46525a")
+  lg.rectangle("fill", x - 46, y - 44, 22, 20); lg.rectangle("fill", x + 28, y - 44, 20, 20)
+  G.set("#fffaf0"); lg.setLineWidth(1.5)
+  for _, q in ipairs({ { x - 46, 22 }, { x + 28, 20 } }) do lg.rectangle("line", q[1], y - 44, q[2], 20); lg.line(q[1] + q[2] / 2, y - 44, q[1] + q[2] / 2, y - 24) end
+  G.set(open and "#5c3a28" or roof); lg.rectangle("fill", x - 14, y - 42, 24, 40)
+  if open then G.set("#ffd88a"); lg.rectangle("fill", x - 11, y - 39, 18, 37) else G.set("#e9c766"); lg.circle("fill", x + 5, y - 21, 1.8) end
+  G.set("#1f3f2f"); lg.rectangle("fill", x - 48, y - 82, 72, 18, 2)
+  G.text(open and "HALFWAY" or "CLOSED", x - 12, y - 80, "caps", 12, "#f4ecd8", { align = "center", track = 1.5 })
+end
+
 -- Red marker peg at the furthest point reached in earlier rounds.
 function S:peg(view, x)
   if x and math.abs(x - self.w.ball.x) < 40 and self.w.ball.resting then return end
@@ -581,6 +625,7 @@ function S:draw(alpha, dt, session, hide)
   end
   for _, o in ipairs(w.objects) do if o.id == "tower" and inView(o.x, o.y, o.R) then Props.draw(o, self.t, w, pal) end end
   lg.setShader()
+  if not hide and w.house then self:house(view, session and session.camp) end
   self.ground:draw(view, self.t, tint, w.wind and w.wind.dir * w.wind.env or 0)
   lit()
   if not hide then self:tee(view); if session and not session.endless and session.round > 1 then self:peg(view, session.furthest) end end

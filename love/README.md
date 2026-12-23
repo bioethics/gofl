@@ -19,7 +19,7 @@ Saves live in LÖVE's own folder: `%APPDATA%\LOVE\gofl` on Windows, `~/Library/A
 
 ## Playing
 
-You start with three hits and get to the far end of a course by being paid for how far you got. Sink holes for money, spend it in the pro shop between rounds, go again. A course is finished when the last hole is sunk; fewer rounds is better.
+You start with three hits and get to the far end of a course by being paid for how far you got. Sink holes for money, spend it in the pro shop between rounds, go again. A course is finished when the last hole is sunk; fewer rounds is better. Long courses have a halfway house: sink any hole at or past it and later rounds start from there. In the Vault, where the rooms are sealed off from one another, every cup you sink works that way.
 
 | | Mouse and keys | Gamepad |
 |---|---|---|

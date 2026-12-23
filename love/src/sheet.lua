@@ -92,7 +92,8 @@ function M.round(s, k, dt)
     G.set(G.c.line); lg.setLineWidth(1); lg.line(x + 38, ly + 2, x + L - 10, ly + 2)
     G.text("Round total", x + 38, ly + 8, "italic", 16, G.c.ink); G.text("$" .. U.commas(r.total), x + L - 10, ly + 8, "bold", 17, G.c.moss, { align = "right" })
   end
-  if r.record and r.kind ~= "back" then G.text("furthest yet: " .. U.commas(math.floor(r.reach / 10)) .. " yd", cx, y + H - 196, "pencil", 21, G.c.cherry, { align = "center" }) end
+  if r.house then G.text("The halfway house is open.\nYou'll start from No. " .. s.half, cx, y + H - 222, "pencil", 21, G.c.moss, { align = "center" })
+  elseif r.record and r.kind ~= "back" then G.text("furthest yet: " .. U.commas(math.floor(r.reach / 10)) .. " yd", cx, y + H - 196, "pencil", 21, G.c.cherry, { align = "center" }) end
   -- the purse
   local py = y + H - 164
   G.set("#24513a"); lg.rectangle("fill", x + 34, py, L - 40, 66, 4); G.set("#c9a257", 0.8); lg.setLineWidth(1); lg.rectangle("line", x + 37.5, py + 3.5, L - 47, 59, 3)

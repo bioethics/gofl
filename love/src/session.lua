@@ -60,11 +60,22 @@ function S.new(course, seed, run)
   end
   s.world = World.new(s.level, B.selected(), s:loadout())
   s.world.endless = s.endless
+  s:findHouse()
   s.turf = U.copy(s.world.geo.raw)
   s.world:on(function(...) s:hear(...) end)
   A.watch(s)
   if run then s:unpack(run) else s:teeOff() end
   return s
+end
+
+-- The halfway house: on a long course, sinking any hole at or past the middle moves the next
+-- round's start up to it, so a run that has reached the back half isn't spent re-walking the front.
+function S:findHouse()
+  local w = self.world
+  if self.endless or self.course.camps or w.level.vertical or #w.cups < 8 or w.cups[#w.cups].x < 20000 then return end
+  local mid, best = (w.geo.teeX + w.cups[#w.cups].x) / 2, nil
+  for _, c in ipairs(w.cups) do if not best or math.abs(c.x - mid) < math.abs(best.x - mid) then best = c end end
+  self.half, w.house = best.i, best
 end
 
 -- ── Leaving and coming back ─────────────────────────────────────────
@@ -128,7 +139,7 @@ function S:teeOff()
   w.kit = self:loadout()
   for i, c in ipairs(w.cups) do c.y = w.geo.cups[i].y; c.lid = c.gone end
   w:placeOnTee()
-  local camp = self.camp and w.cups[self.camp]           -- in the Vault you start from the furthest cup you've sunk
+  local camp = self.camp and w.cups[self.camp]
   if camp and camp.x > w.geo.teeX then w:playOn(camp) end
   self.startX = w.ball.x
   self.roundPeak, self.roundTop = w.ball.x, w.ball.y
@@ -175,7 +186,8 @@ function S:pay(cup)
   if self.strokes == 1 then notes[#notes + 1] = "in one!" end
   local first = not self.sunk[i]
   self.sunk[i] = true
-  if self.course.camps and i > (self.camp or 0) then self.camp = i end
+  if self.course.camps and i > (self.camp or 0) then self.camp = i end     -- in the Vault every cup is one
+  if self.half and i >= self.half and not self.camp then self.camp, r.house = self.half, true; w:emit("house", cup) end
   if first and not self.endless then self.rubies = self.rubies + 1; self.rubiesEver = self.rubiesEver + 1; r.rubies = (r.rubies or 0) + 1 end
   r.lines[#r.lines + 1] = { "No. " .. i, total, note = notes[1], hole = i, first = first }
   r.total = r.total + total
