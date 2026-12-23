@@ -34,7 +34,7 @@ local liquids = { { "water", "Water", "#4f9fae" }, { "sand", "Sand", "#e3cb90" }
 local scenes = { "links", "hills", "ponds", "desert", "mars", "polarity", "underground", "storm", "windward", "tropicalia", "cartography", "vault" }
 local sceneNames = { links = "Seaside links", hills = "Rolling hills", ponds = "Willow ponds", desert = "Desert", mars = "Mars", polarity = "Aurora", underground = "Cavern", storm = "End of days", windward = "Alpine", tropicalia = "Tropicália", cartography = "Old map", vault = "Vault" }
 
-local lvl, file, world, scene, tool, cam, hot, drag, sel, surf, fluid, thing, group, undo, redo, dirty, builtAt, cost, saved, said, course, leaving, rects
+local lvl, file, world, scene, tool, cam, hot, drag, sel, surf, fluid, thing, group, undo, redo, dirty, fresh, builtAt, cost, saved, said, course, leaving, rects
 local t = 0
 
 local function go(...) return require("src.app").go(...) end
@@ -49,7 +49,7 @@ local function build()
   scene.frozenCam = true
   scene.day = 0.12
   scene.over = S.overlay
-  dirty, builtAt = false, love.timer.getTime()
+  dirty, fresh, builtAt = false, true, love.timer.getTime()
   cost = builtAt - t0
 end
 local function mark()                                      -- call before changing anything
@@ -680,7 +680,9 @@ function S.draw(dt)
   scene.cam.x, scene.cam.y, scene.cam.z = cam.x, cam.y, cam.z
   local hw, hh = G.w / 2 / cam.z, G.h / 2 / cam.z
   world.view.x1, world.view.x2, world.view.y1, world.view.y2 = cam.x - hw, cam.x + hw, cam.y - hh, cam.y + hh
+  local t0 = love.timer.getTime()
   scene:draw(1, dt, nil)
+  if fresh then fresh = false; cost = cost + love.timer.getTime() - t0 end   -- the meshes are made on the first draw
   rects = {}
   UI.muted = UI.muted or leaving
 

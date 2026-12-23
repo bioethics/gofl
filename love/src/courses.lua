@@ -46,9 +46,9 @@ add { id = "hills", name = "The Hills", group = "expedition", palette = "hills",
 add { id = "ponds", name = "The Ponds", group = "expedition", palette = "ponds", par = 12, super = 8, make = grown("ponds"), motto = "Who knows what creatures lurk in the shallows?" }
 add { id = "polarity", name = "Polarity", group = "expedition", palette = "polarity", par = 15, super = 9, make = grown("polarity"), motto = "Magnets and anti-magnets: what could be better?" }
 add { id = "mars", name = "Mars", group = "expedition", palette = "mars", par = 22, super = 14, make = grown("mars"), motto = "Low-g gofl on the red planet" }
-add { id = "underground", name = "Underground", group = "expedition", palette = "underground", par = 26, super = 18, make = grown("underground"), motto = "Gofl in the deep. Mind the ceiling" }
-add { id = "storm", name = "Asteroid Storm", group = "expedition", palette = "storm", par = 16, super = 10, make = grown("storm"), motto = "Gentle hills, apocalyptic sky. Keep moving" }
-add { id = "windward", name = "Windward", group = "expedition", palette = "windward", par = 22, super = 16, make = grown("windward"), motto = "Frozen crags and a shifting gale" }
+add { id = "underground", name = "Underground", group = "expedition", palette = "underground", par = 28, super = 20, make = grown("underground"), motto = "Gofl in the deep. Mind the ceiling" }
+add { id = "storm", name = "Asteroid Storm", group = "expedition", palette = "storm", par = 16, super = 9, make = grown("storm"), motto = "Gentle hills, apocalyptic sky. Keep moving" }
+add { id = "windward", name = "Windward", group = "expedition", palette = "windward", par = 26, super = 19, make = grown("windward"), motto = "Frozen crags and a shifting gale" }
 add { id = "tropicalia", name = "Tropicália", group = "expedition", palette = "tropicalia", par = 24, super = 16, make = grown("tropicalia"), motto = "Swinging critters and danced capes" }
 add { id = "cartography", name = "Cartographies", group = "expedition", palette = "cartography", par = 14, super = 9, make = grown("cartography"), motto = "Surveyors draft lines you can land on" }
 

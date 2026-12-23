@@ -7,7 +7,7 @@ local T = {
   ceilingY = -200, ceilingPull = 0.0032,          -- gentle lid on the sky
 
   power = 0.13, maxDrag = 200,                     -- slingshot: launch speed = drag × power
-  driveStep = 0.20, driveCone = 3.5,               -- per Drive level: extra reach, extra wobble (deg)
+  driveStep = 0.20, driveCone = 2.2,               -- per Drive level: extra reach, extra wobble (deg)
 
   slam = 25.5, slamKeepX = 1.1, slamMinHeight = 20, slamCooldown = 52, slamBuffer = 9,
   superSlamHold = 15, superSlamFrames = 15,        -- hold to charge; frames per level
