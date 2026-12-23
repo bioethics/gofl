@@ -563,26 +563,23 @@ function S:draw(alpha, dt, session, hide)
   end
   for _, s in ipairs(w.spits) do G.set("#ff7a2c"); lg.circle("fill", s.x, s.y, 7); G.set("#ffd870"); lg.circle("fill", s.x - 1, s.y - 1, 4) end
   if not hide then self:flags(view, env, session) end
-  for _, o in ipairs(w.objects) do                           -- hanging and buried rock goes in behind the soil
-    if o.def.rock and inView(o.x, o.y, o.R + 20) then Props.draw(o, self.t, w, pal) end
+  local function solid(o)
+    local on = w:flickerOn(o)
+    if on > 0.02 then
+      if o.flicker then lg.setShader() end
+      if on < 0.98 then G.set("#ffffff", 0.5 * (1 - on)) end
+      if on >= 0.5 then Props.draw(o, self.t, w, pal) end
+      lit()
+    end
+    if on < 0.5 and o.flicker then lg.push(); lg.translate(o.x, o.y); lg.rotate(o.a); G.set("#ffffff", 0.4); lg.setLineWidth(1.5); G.dashed(-o.w / 2, -o.h / 2, o.w / 2, -o.h / 2, 6, 6); G.dashed(o.w / 2, o.h / 2, -o.w / 2, o.h / 2, 6, 6); G.dashed(-o.w / 2, o.h / 2, -o.w / 2, -o.h / 2, 6, 6); G.dashed(o.w / 2, -o.h / 2, o.w / 2, o.h / 2, 6, 6); lg.pop() end
   end
-  for _, o in ipairs(w.objects) do if o.id == "tower" and inView(o.x, o.y, o.R) then Props.draw(o, self.t, w, pal) end end
+  -- What stands in the ground goes in behind it, so the turf closes over its foot. Fans are bolted to the front.
+  for _, o in ipairs(w.objects) do if o.def.shape ~= "field" and not o.def.fan and inView(o.x, o.y, o.R + 20) then solid(o) end end
   lg.setShader()
   self.ground:draw(view, self.t, tint, w.wind and w.wind.dir * w.wind.env or 0)
   lit()
   if not hide then self:tee(view); if session and not session.endless and session.round > 1 then self:peg(view, session.furthest) end end
-  for _, o in ipairs(w.objects) do
-    if o.def.shape ~= "field" and not o.def.rock and o.id ~= "tower" and inView(o.x, o.y, o.R + 20) then
-      local on = w:flickerOn(o)
-      if on > 0.02 then
-        if o.flicker then lg.setShader() end
-        if on < 0.98 then G.set("#ffffff", 0.5 * (1 - on)) end
-        if on >= 0.5 then Props.draw(o, self.t, w, pal) end
-        lit()
-      end
-      if on < 0.5 and o.flicker then lg.push(); lg.translate(o.x, o.y); lg.rotate(o.a); G.set("#ffffff", 0.4); lg.setLineWidth(1.5); G.dashed(-o.w / 2, -o.h / 2, o.w / 2, -o.h / 2, 6, 6); G.dashed(o.w / 2, o.h / 2, -o.w / 2, o.h / 2, 6, 6); G.dashed(-o.w / 2, o.h / 2, -o.w / 2, -o.h / 2, 6, 6); G.dashed(o.w / 2, -o.h / 2, o.w / 2, o.h / 2, 6, 6); lg.pop() end
-    end
-  end
+  for _, o in ipairs(w.objects) do if o.def.shape ~= "field" and o.def.fan and inView(o.x, o.y, o.R + 20) then solid(o) end end
   for _, o in ipairs(w.objects) do
     if (o.def.critter or o.def.turret) and inView(o.c and o.c.x or o.x, o.c and o.c.y or o.y, 160) then Props.draw(o, self.t, w, pal) end
   end

@@ -37,7 +37,8 @@ function R.load()
     }
     #endif]])
   turfShader = lg.newShader([[
-    extern vec3 tint; extern vec3 edge; extern float time; extern vec3 stripe;
+    #define TURF 46.0
+    extern vec3 tint; extern vec3 edge; extern float time; extern vec3 stripe; extern float lush;
     varying float kind;
     #ifdef VERTEX
     attribute float Kind;
@@ -46,17 +47,29 @@ function R.load()
     #ifdef PIXEL
     float h(float x) { return fract(sin(x * 127.1) * 43758.5453); }
     float n(float x) { float i = floor(x), f = fract(x); return mix(h(i), h(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+    float tooth(float s, float w, float k) {               // a row of blades hanging down, no two the same length
+      float i = floor(s / w), f = fract(s / w), m = 0.5 + 0.35 * (h(i + k) - 0.5);
+      return (0.35 + 0.65 * h(i * 1.7 + k)) * (f < m ? f / m : (1.0 - f) / (1.0 - m));
+    }
     vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) {
       float s = uv.x, v = uv.y;
       vec3 col = c.rgb; float al = 1.0;
-      if (kind < 1.5) {                                   // turf, green, rough
+      if (kind < 1.5) {                                   // turf, green, rough: a lit layer hanging over a dark one
+        float d = v * TURF;
+        float wide = kind < 0.8 ? 1.0 : 1.25;
+        float teeth1 = tooth(s, 9.0, 3.0), teeth2 = tooth(s, 7.0, 11.0);
+        float hem = (19.0 + 5.0 * n(s * 0.031) + mix(5.0 * n(s * 0.16), 9.0 * teeth1, lush)) * wide;
+        float lap = (9.5 + 3.0 * n(s * 0.043 + 5.0) + mix(3.0 * n(s * 0.2 + 3.0), 7.0 * teeth2, lush)) * wide;
         float m = step(0.5, fract(s / 128.0));
         if (kind < 0.5) col = mix(col, stripe, m);
-        float rag = 0.62 + 0.34 * n(s * 0.16) + 0.10 * n(s * 0.7);
-        if (v > rag) al = 0.0;
-        col *= 1.0 - 0.14 * smoothstep(0.3, 0.9, v);
-        if (kind < 0.8) col = mix(col, edge, 1.0 - smoothstep(0.10, 0.17, v));
-        else col = mix(col, edge, 0.35 * (1.0 - smoothstep(0.08, 0.14, v)));
+        vec3 under = kind < 0.8 ? mix(stripe, stripe * 0.62, 0.55) : col * 0.72;
+        col *= 1.0 - 0.10 * smoothstep(3.0, 14.0, d);
+        col = mix(col, under, smoothstep(-0.5, 0.5, d - lap));
+        if (kind < 0.8) col = mix(col, edge, 1.0 - smoothstep(2.2, 3.4, d));
+        else col = mix(col, edge, 0.35 * (1.0 - smoothstep(2.0, 3.2, d)));
+        float out1 = smoothstep(-0.5, 0.5, d - hem);
+        col = mix(col, vec3(0.03, 0.02, 0.03), out1);
+        al = mix(1.0, 0.26 * (1.0 - smoothstep(0.0, 5.0, d - hem)), out1);     // the shade it throws on the soil
       } else if (kind < 2.5) {                            // ice
         float g = step(0.62, fract((s + v * 26.0) / 74.0)) * step(fract((s + v * 26.0) / 74.0), 0.72);
         col = mix(vec3(0.80, 0.93, 0.97), vec3(0.50, 0.75, 0.86), smoothstep(0.0, 1.0, v));
@@ -178,10 +191,20 @@ function R.new(world, pal)
   return setmetatable({ w = world, pal = pal, version = nil }, R)
 end
 
-local THICK = { [0] = 19, [1] = 21, [2] = 15, [3] = 17, [4] = 17, [5] = 17, [6] = 17, [7] = 19, [8] = 23, [9] = 17, [10] = 13 }
+-- Depth of each surface's band. Turf's is the most its hem and the shade under it can need; the shader decides where it stops.
+local TURF = 46
+local THICK = { [0] = TURF, [1] = TURF, [2] = 20, [3] = 17, [4] = 17, [5] = 17, [6] = 20, [7] = 22, [8] = 26, [9] = 18, [10] = 14 }
 
--- Turf runs: consecutive edges of one surface share mitred corners.
-local function stripVerts(out, pts, closed, pal, only, inverse)
+local function kindOf(a, ny, inverse)
+  local s = a[3] or 0
+  if a.cup then return nil end
+  if s == 0 and (inverse or ny > -0.2) or s == 1 and ny > -0.1 then return 10 end   -- grass doesn't grow on walls or ceilings
+  return s
+end
+
+-- Runs of surface as quads. Edges of one kind share mitred corners; where the kind changes, a shallow bend is mitred
+-- and a sharp one is cut square, so a lawn stops dead at the foot of a wall and caps the top of one.
+local function stripVerts(out, pts, closed, pal, only, inverse, hidden)
   local n = #pts
   local last = closed and n or n - 1
   local function at(i) return pts[(i - 1) % n + 1] end
@@ -197,51 +220,68 @@ local function stripVerts(out, pts, closed, pal, only, inverse)
   local s = 0
   local base = { [0] = U.hex(pal.turf[1]), [1] = U.hex(pal.rough), [10] = U.shade(U.hex(pal.soil[1]), 0.12) }
   local green = U.shade(U.hex(pal.turf[1]), 0.1)
+  local lawn = {}                                          -- laid after the bare lips, so grass laps over rock
   for i = 1, last do
     local a, b = at(i), at(i + 1)
     local nx, ny, l = normal(i)
-    local surf = a[3] or 0
     local wavy = a.wave or b.wave
-    local kind = surf
-    if surf == 0 and ny > -0.2 then kind = 10 end         -- grass doesn't grow on walls or ceilings
-    if surf == 1 and ny > -0.1 then kind = 10 end
-    if inverse and surf == 0 then kind = 10 end
-    if a.cup then kind = nil end
+    local kind = kindOf(a, ny, inverse)
     if kind and l > 0.01 and (not only or only(a, b, wavy)) then
       local th = THICK[kind]
-      local function corner(p, k)                        -- offset inwards along the bisector of the two normals
+      local function corner(p, k)                          -- which way, and how far, the inside corner lies from p
         local mx, my = normal(k)
-        if not mx or (k < i and (at(k)[3] or 0) ~= surf and ny < -0.9) then return p[1] - nx * th, p[2] - ny * th end
+        if not mx then return -nx * th, -ny * th end
+        local dot = nx * mx + ny * my
+        local other = kindOf(at(k), my, inverse)
+        if other ~= kind and dot < 0.8 or dot < -0.6 then return -nx * th, -ny * th end
         local bx, by = nx + mx, ny + my
         local bl = sqrt(bx * bx + by * by)
-        if bl < 0.35 then return p[1] - nx * th, p[2] - ny * th end
         bx, by = bx / bl, by / bl
-        local f = th / max(0.55, bx * nx + by * ny)
-        return p[1] - bx * f, p[2] - by * f
+        local f = th / max(0.45, bx * nx + by * ny)
+        return -bx * f, -by * f
       end
       local ax, ay = corner(a, i - 1)
       local bx, by = corner(b, i + 1)
       local c = a.green and green or base[kind] or base[0]
       local r, g, bl = c[1], c[2], c[3]
       local k = a.green and kind == 0 and 0.7 or kind
-      local v1, v2 = { a[1], a[2], s, 0, r, g, bl, 1, k }, { b[1], b[2], s + l, 0, r, g, bl, 1, k }
-      local v3, v4 = { bx, by, s + l, 1, r, g, bl, 1, k }, { ax, ay, s, 1, r, g, bl, 1, k }
-      local m = #out
-      out[m + 1], out[m + 2], out[m + 3], out[m + 4], out[m + 5], out[m + 6] = v1, v2, v3, v1, v3, v4
+      local to = kind == 10 and out or lawn
+      local function quad(u1, u2, x1, y1, x2, y2)
+        local px, py = a[1] + (b[1] - a[1]) * u1, a[2] + (b[2] - a[2]) * u1
+        local qx, qy = a[1] + (b[1] - a[1]) * u2, a[2] + (b[2] - a[2]) * u2
+        local v1, v2 = { px, py, s + l * u1, 0, r, g, bl, 1, k }, { qx, qy, s + l * u2, 0, r, g, bl, 1, k }
+        local v3, v4 = { qx + x2, qy + y2, s + l * u2, 1, r, g, bl, 1, k }, { px + x1, py + y1, s + l * u1, 1, r, g, bl, 1, k }
+        local m = #to
+        to[m + 1], to[m + 2], to[m + 3], to[m + 4], to[m + 5], to[m + 6] = v1, v2, v3, v1, v3, v4
+      end
+      if hidden and not wavy then                          -- leave out whatever another solid is sitting on
+        local m = max(1, floor(l / 12 + 0.5))
+        local from
+        for q = 0, m do
+          local u = (q + 0.5) / m
+          local open = q < m and not hidden(a[1] + (b[1] - a[1]) * u + nx * 3, a[2] + (b[2] - a[2]) * u + ny * 3)
+          if open and not from then from = q
+          elseif not open and from then
+            quad(from / m, q / m, from == 0 and ax or -nx * th, from == 0 and ay or -ny * th, q == m and bx or -nx * th, q == m and by or -ny * th)
+            from = nil
+          end
+        end
+      else quad(0, 1, ax, ay, bx, by) end
     end
     s = s + l
   end
+  for _, v in ipairs(lawn) do out[#out + 1] = v end
 end
 
--- Blades: proper tussocks on rough, and the odd tuft along mown turf.
-local function grow(out, pts, closed, pal, avoid)
+-- Blades: deep tussocks on the rough, a soft nap on mown turf with longer tufts here and there, nothing on the greens.
+local function grow(out, pts, closed, pal, hidden, lush)
   local n = #pts
-  local rough, edge, turf = U.hex(pal.rough), U.hex(pal.edge), U.hex(pal.turf[2])
+  local rough, edge, turf, light = U.hex(pal.rough), U.hex(pal.edge), U.hex(pal.turf[2]), U.hex(pal.turf[1])
   local function blade(x, y, h, w, lean, c)
     local m = #out
     local dk = U.shade(c, -0.22)
-    out[m + 1] = { x - w, y + 2, 0, 0, dk[1], dk[2], dk[3], 1 }
-    out[m + 2] = { x + w, y + 2, 0, 0, dk[1], dk[2], dk[3], 1 }
+    out[m + 1] = { x - w, y + 3, 0, 0, dk[1], dk[2], dk[3], 1 }
+    out[m + 2] = { x + w, y + 3, 0, 0, dk[1], dk[2], dk[3], 1 }
     out[m + 3] = { x + lean, y - h, 0, 1, c[1], c[2], c[3], 1 }
   end
   for i = 1, closed and n or n - 1 do
@@ -249,17 +289,61 @@ local function grow(out, pts, closed, pal, avoid)
     local s = a[3] or 0
     local dx, dy = b[1] - a[1], b[2] - a[2]
     local l = sqrt(dx * dx + dy * dy)
-    if dx > 0 and l > 1 and -dx / l < -0.45 and (s == 1 or s == 0) and not a.cup then
-      local step = s == 1 and 3.6 or 9
+    if dx > 0 and l > 1 and -dx / l < -0.45 and (s == 1 or s == 0) and not a.cup and not (s == 0 and a.green) then
+      local step = s == 1 and 2.6 or lush and 3.4 or 9
       for k = 0, floor(l / step) do
         local x, y = a[1] + dx * k * step / l, a[2] + dy * k * step / l
         local q = hash(floor(x * 3.1), 5)
-        if s == 1 then
-          blade(x, y, 9 + q * 13, 1.5, (hash(x, 6) - 0.5) * 9, U.mix(rough, edge, hash(x, 7) * 0.55))
-        elseif not a.green and hash(floor(x / 46), 9) < 0.42 and q < 0.8 then
+        if hidden and hidden(x, y - 4) then                -- under something
+        elseif s == 1 then
+          local back = k % 2 == 0
+          local tuft = 0.7 + 0.5 * hash(floor(x / 34), 13)
+          if back then blade(x, y, (17 + q * 17) * tuft, 1.9, (hash(x, 6) - 0.5) * 13, U.shade(rough, -0.12 + hash(x, 8) * 0.1))
+          else blade(x, y, (9 + q * 13) * tuft, 1.8, (hash(x, 6) - 0.5) * 9, U.mix(rough, edge, 0.12 + hash(x, 7) * 0.5)) end
+        elseif lush then
+          local tuft = hash(floor(x / 46), 9) < 0.36
+          local h = tuft and 6 + q * 9 or 3 + q * 3.5
+          blade(x, y, h, tuft and 1.6 or 1.5, (hash(x, 6) - 0.5) * (tuft and 7 or 4), U.mix(hash(x, 4) < 0.35 and turf or light, edge, hash(x, 7) * 0.8))
+        elseif hash(floor(x / 46), 9) < 0.42 and q < 0.8 then
           blade(x, y, 3 + q * 5, 1.1, (hash(x, 6) - 0.5) * 5, U.mix(turf, edge, hash(x, 7) * 0.8))
         end
       end
+    end
+  end
+end
+
+-- Is there soil at a point? Even-odd, as the fill is. `but` names the outline not to ask about.
+local function buriedBy(geo)
+  local function under(pts, x, y, up)
+    local odd = false
+    for i = 1, #pts - 1 do
+      local a, b = pts[i], pts[i + 1]
+      if (a[1] <= x) ~= (b[1] <= x) then
+        local ey = a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1])
+        if up and ey > y or not up and ey < y then odd = not odd end
+      end
+    end
+    return odd
+  end
+  local boxes = {}
+  for i, p in ipairs(geo.islands) do
+    local q = { 1e9, -1e9, 1e9, -1e9 }
+    for _, v in ipairs(p) do q[1], q[2], q[3], q[4] = min(q[1], v[1]), max(q[2], v[1]), min(q[3], v[2]), max(q[4], v[2]) end
+    boxes[i] = q
+  end
+  return function(but, styles)
+    return function(x, y)
+      if but ~= geo.ground and under(geo.ground, x, y) then return true end
+      if geo.ceiling and but ~= geo.ceiling and under(geo.ceiling, x, y, true) then return true end
+      for i, p in ipairs(geo.islands) do
+        local q = boxes[i]
+        if p ~= but and not styles[i] and x > q[1] and x < q[2] and y > q[3] and y < q[4] then
+          local a = p[#p]
+          local first = (a[1] <= x) ~= (p[1][1] <= x) and a[2] + (p[1][2] - a[2]) * (x - a[1]) / (p[1][1] - a[1]) < y
+          if under(p, x, y) ~= first then return true end
+        end
+      end
+      return false
     end
   end
 end
@@ -281,14 +365,17 @@ function R:rebuild()
   local geo = self.w.geo
   self.version = geo.segs
   local still = function(a, b, wavy) return not wavy end
-  local strips, blades = {}, {}
-  stripVerts(strips, geo.ground, false, self.pal, still)
-  grow(blades, geo.ground, false, self.pal)
-  if geo.ceiling then stripVerts(strips, geo.ceiling, false, self.pal, still, true) end
-  self.strips, self.blades = chunked(strips, 6, vfmt, "triangles"), chunked(blades, 3, nil, "triangles")
+  local styles = self.w.level.islandStyle or {}
+  local hidden = buriedBy(geo)
+  local g = U.hex(self.pal.turf[1])
+  self.lush = g[2] > g[1] * 1.04 and g[2] > g[3]           -- some courses' "turf" is sand, or a painted line
+  local strips, blades, roof = {}, {}, {}
+  stripVerts(strips, geo.ground, false, self.pal, still, false, hidden(geo.ground, styles))
+  grow(blades, geo.ground, false, self.pal, hidden(geo.ground, styles), self.lush)
+  if geo.ceiling then stripVerts(roof, geo.ceiling, false, self.pal, still, true, hidden(geo.ceiling, styles)) end
+  self.strips, self.blades, self.roof = chunked(strips, 6, vfmt, "triangles"), chunked(blades, 3, nil, "triangles"), chunked(roof, 6, vfmt, "triangles")
   -- islands keep their own strips, so coloured ones can skip them
   self.isle = {}
-  local styles = self.w.level.islandStyle or {}
   for i, p in ipairs(geo.islands) do
     local q = { poly = p, style = styles[i] }
     local x1, x2, y1, y2 = math.huge, -math.huge, math.huge, -math.huge
@@ -296,8 +383,8 @@ function R:rebuild()
     q.x1, q.x2, q.y1, q.y2 = x1, x2, y1, y2
     if not q.style then
       local s, b = {}, {}
-      stripVerts(s, p, true, self.pal, still)
-      grow(b, p, true, self.pal)
+      stripVerts(s, p, true, self.pal, still, false, hidden(p, styles))
+      grow(b, p, true, self.pal, hidden(p, styles), self.lush)
       if #s > 0 then q.strip = lg.newMesh(vfmt, s, "triangles", "static") end
       if #b > 0 then q.blades = lg.newMesh(b, "triangles", "static") end
     end
@@ -402,63 +489,69 @@ function R:draw(view, t, tint, wind)
       lg.rectangle("fill", c.x - T.cup.mouth, c.y + T.cup.lip - 1, T.cup.mouth * 2, T.cup.depth - T.cup.lip + 6)
     end
   end
-  lg.stencil(function()
-    curtains(geo.ground, view, max(far, geo.bottom + 40))
-    if geo.ceiling then curtains(geo.ceiling, view, min(view.y1 - 60, geo.top - 2000)) end
-  end, "invert", 0)
-  lg.setStencilTest("greater", 0)
-  lg.setShader(soilShader)
-  self:soil(view, tint)
-  soilShader:send("top", 640)
-  lg.setColor(1, 1, 1)
-  lg.rectangle("fill", view.x1 - 10, view.y1 - 10, view.x2 - view.x1 + 20, view.y2 - view.y1 + 20)
+  self:ready(t, tint)
+  local k1, k2 = floor(view.x1 / CHUNK) - 1, floor(view.x2 / CHUNK)
+  local function fill(x, y, w, h, top)                      -- soil wherever the stencil has it; the stencil stays on for the turf
+    lg.setStencilTest("greater", 0)
+    lg.setShader(soilShader)
+    self:soil(view, tint)
+    soilShader:send("top", top)
+    lg.setColor(1, 1, 1); lg.rectangle("fill", x, y, w, h)
+  end
+  local vx, vy, vw, vh = view.x1 - 10, view.y1 - 10, view.x2 - view.x1 + 20, view.y2 - view.y1 + 20
+  lg.stencil(function() curtains(geo.ground, view, max(far, geo.bottom + 40)) end, "invert", 0)
+  fill(vx, vy, vw, vh, 640)
   lg.setShader()
   if not self.w.level.vertical then self:hoard(view, tint) end
+  lg.setShader(turfShader); lg.setColor(1, 1, 1)
+  for k = k1, k2 do if self.strips[k] then lg.draw(self.strips[k]) end end
+  if #geo.wavy > 0 then self:wavy(geo.ground, false, view) end
   lg.setStencilTest()
-
+  if geo.ceiling then
+    lg.stencil(function() curtains(geo.ceiling, view, min(view.y1 - 60, geo.top - 2000)) end, "invert", 0)
+    fill(vx, vy, vw, vh, 640)
+    lg.setShader(turfShader)
+    for k = k1, k2 do if self.roof[k] then lg.draw(self.roof[k]) end end
+    if #geo.wavy > 0 then self:wavy(geo.ceiling, false, view, true) end
+    lg.setStencilTest()
+  end
   for _, q in ipairs(self.isle) do
-    if q.x2 > view.x1 and q.x1 < view.x2 and q.y2 > view.y1 and q.y1 < view.y2 then
+    if q.x2 > view.x1 and q.x1 < view.x2 and q.y2 > view.y1 - 40 and q.y1 < view.y2 + 40 then
       if q.style then self:panel(q, t, tint)
       else
         lg.stencil(function()
           local p = q.poly
           for i = 2, #p - 1 do lg.polygon("fill", p[1][1], p[1][2], p[i][1], p[i][2], p[i + 1][1], p[i + 1][2]) end
         end, "invert", 0)
-        lg.setStencilTest("greater", 0)
-        lg.setShader(soilShader); soilShader:send("top", q.y1 - 90); lg.setColor(1, 1, 1)
-        lg.rectangle("fill", q.x1, q.y1, q.x2 - q.x1, q.y2 - q.y1)
+        fill(q.x1 - 40, q.y1 - 40, q.x2 - q.x1 + 80, q.y2 - q.y1 + 80, q.y1 - 90)
+        lg.setShader(turfShader)
+        if q.strip then lg.draw(q.strip) end
+        if #geo.wavy > 0 then self:wavy(q.poly, true, view) end
         lg.setStencilTest()
       end
     end
   end
-  self:turf(view, t, tint, wind)
-end
-
-function R:turf(view, t, tint, wind)
-  local pal = self.pal
-  local e, s = U.hex(pal.edge), U.hex(pal.turf[2])
-  lg.setShader(turfShader)
-  turfShader:send("tint", tint); turfShader:send("edge", { e[1], e[2], e[3] }); turfShader:send("stripe", { s[1], s[2], s[3] }); turfShader:send("time", t)
-  lg.setColor(1, 1, 1)
-  local k1, k2 = floor(view.x1 / CHUNK) - 1, floor(view.x2 / CHUNK)
-  for k = k1, k2 do if self.strips[k] then lg.draw(self.strips[k]) end end
-  for _, q in ipairs(self.isle) do if q.strip and q.x2 > view.x1 and q.x1 < view.x2 then lg.draw(q.strip) end end
-  if #self.w.geo.wavy > 0 then
-    local live = {}
-    local inView = function(a, b, wavy) return wavy and max(a[1], b[1]) > view.x1 - 30 and min(a[1], b[1]) < view.x2 + 30 end
-    stripVerts(live, self.w.geo.ground, false, pal, inView)
-    for _, q in ipairs(self.isle) do if not q.style then stripVerts(live, q.poly, true, pal, inView) end end
-    if #live > 0 then
-      if not self.wavyMesh or self.wavyMesh:getVertexCount() < #live then self.wavyMesh = lg.newMesh(vfmt, max(1200, #live * 2), "triangles", "stream") end
-      self.wavyMesh:setVertices(live); self.wavyMesh:setDrawRange(1, #live)
-      lg.draw(self.wavyMesh)
-    end
-  end
-  lg.setShader(bladeShader)
+  lg.setShader(bladeShader); lg.setColor(1, 1, 1)
   bladeShader:send("tint", tint); bladeShader:send("time", t); bladeShader:send("wind", wind or 0)
   for k = k1, k2 do if self.blades[k] then lg.draw(self.blades[k]) end end
   for _, q in ipairs(self.isle) do if q.blades and q.x2 > view.x1 and q.x1 < view.x2 then lg.draw(q.blades) end end
   lg.setShader()
+end
+
+function R:ready(t, tint)
+  local e, s = U.hex(self.pal.edge), U.hex(self.pal.turf[2])
+  turfShader:send("tint", tint); turfShader:send("edge", { e[1], e[2], e[3] }); turfShader:send("stripe", { s[1], s[2], s[3] })
+  turfShader:send("time", t); turfShader:send("lush", self.lush and 1 or 0)
+end
+
+function R:wavy(pts, closed, view, inverse)                          -- rippling cloth moves, so its strip is cut afresh every frame
+  local live = {}
+  stripVerts(live, pts, closed, self.pal, function(a, b, wavy) return wavy and max(a[1], b[1]) > view.x1 - 30 and min(a[1], b[1]) < view.x2 + 30 end, inverse)
+  if #live == 0 then return end
+  local m = self.wavyMesh
+  if not m or m:getVertexCount() < #live then m = lg.newMesh(vfmt, max(1200, #live * 2), "triangles", "stream"); self.wavyMesh = m end
+  m:setVertices(live); m:setDrawRange(1, #live)
+  lg.draw(m)
 end
 
 -- Tropicália's painted boards and the Spire's bolted-on holds.
