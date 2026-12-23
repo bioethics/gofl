@@ -442,11 +442,13 @@ function Gen.spire()
   local rnd = U.minstd(20260716)
   local function rr(a, b) return a + (b - a) * rnd() end
   local l = { worldWidth = WIDE, terrain = {}, objects = {}, liquids = {}, islands = {}, islandStyle = {},
-    holes = { { x = WIDE / 2, y = TOP } }, vertical = true, noCeiling = true, noClouds = true, boundaryDrop = true, spire = true }
+    holes = { { x = WIDE / 2, y = TOP } }, hits = 5, vertical = true, noCeiling = true, noClouds = true, boundaryDrop = true, spire = true }
   for x = -260, WIDE + 260, 160 do l.terrain[#l.terrain + 1] = { x, FLOOR, 0 } end
   local function hold(x, y, w, h, c)
     local function p(a, b, s) return { s10(x + w * a), s10(y + h * b), s or 0 } end
-    l.islands[#l.islands + 1] = { p(-0.48, -0.26), p(-0.34, -0.5, 1), p(0.34, -0.5), p(0.48, -0.24), p(0.4, 0.3), p(0.12, 0.52), p(-0.16, 0.5), p(-0.44, 0.22) }
+    -- a jug: the lipped top is there to keep hold of a ball
+    l.islands[#l.islands + 1] = { p(-0.5, -0.2), { s10(x - w * 0.42), s10(y - h * 0.4) - 10, 1 }, { s10(x - w * 0.3), s10(y - h * 0.4), 1 },
+      { s10(x + w * 0.3), s10(y - h * 0.4), 1 }, { s10(x + w * 0.42), s10(y - h * 0.4) - 10, 0 }, p(0.5, -0.2), p(0.4, 0.3), p(0.12, 0.52), p(-0.16, 0.5), p(-0.44, 0.22) }
     l.islandStyle[#l.islandStyle + 1] = { color = c, hold = true }
   end
   local y, row, prev = FLOOR - 150, 0, 0
@@ -458,12 +460,14 @@ function Gen.spire()
       local c = floor(rnd() * #Gen.holdPalette) + 1
       if c == prev then c = c % #Gen.holdPalette + 1 end
       prev = c
-      hold(x, y + rr(-22, 22), rr(110, 160), rr(56, 82), Gen.holdPalette[c])
+      hold(x, y + rr(-22, 22), rr(140, 190), rr(60, 84), Gen.holdPalette[c])
     end
-    y, row = y - 178, row + 1
+    y, row = y - 190, row + 1
   end
+  hold(230, TOP + 190, 170, 80, Gen.holdPalette[2])
+  hold(WIDE - 230, TOP + 190, 170, 80, Gen.holdPalette[5])
   local a, b = WIDE / 2 - 220, WIDE / 2 + 220
-  l.islands[#l.islands + 1] = { { a, TOP, 1 }, { b, TOP, 0 }, { b, TOP + 50, 0 }, { a, TOP + 50, 0 } }
+  l.islands[#l.islands + 1] = { { a, TOP - 10, 1 }, { a + 30, TOP, 1 }, { b - 30, TOP, 1 }, { b, TOP - 10, 0 }, { b, TOP + 50, 0 }, { a, TOP + 50, 0 } }
   l.islandStyle[#l.islandStyle + 1] = { color = "#c9b89a", hold = true, summit = true }
   return l
 end

@@ -82,7 +82,7 @@ function World:pairPortals()
   local last, n = nil, 0
   for _, o in ipairs(self.objects) do
     if o.def.portal then
-      if last then last.mate, o.mate = o, last; n = n + 1; last.pair, o.pair = n, n; last = nil
+      if last then last.mate, o.mate, last.second, o.second = o, last, nil, true; n = n + 1; last.pair, o.pair = n, n; last = nil
       else o.mate, o.pair, last = nil, n + 1, o end
     end
   end
@@ -478,6 +478,33 @@ function World:placeOnTee()
   self:critterRespawn()
 end
 
+-- A sunk cup is lidded for the rest of the round, and the ball starts again from on top of it.
+function World:playOn(cup)
+  local b = self.ball
+  cup.lid = true
+  b.x, b.y = cup.x, cup.y + T.cup.lip - b.r * (self:special("cube") and 0.86 or 1)
+  b.vx, b.vy, b.spin, b.a, b.resting = 0, 0, 0, 0, true
+  self.restX, self.restY, self.state, self.ride, self.wasResting = b.x, b.y, "play", nil, true
+  self.sink = nil
+  self:shotReset()
+end
+function World:hitLids()
+  local b = self.ball
+  local c = T.cup
+  for _, h in ipairs(self.cups) do
+    if h.lid and abs(b.x - h.x) < c.mouth + 2 then
+      local over = b.y + b.r - h.y - c.lip
+      if over > 0 and over < b.r * 2 + 14 then self:respond(0, -1, over, T.surfaces[0].bounce, 0, 0, T.surfaces[0].drag, T.surfaces[0].rest, h) end
+    end
+  end
+end
+function World:onLid()
+  local b = self.ball
+  for _, h in ipairs(self.cups) do
+    if h.lid and abs(b.x - h.x) < T.cup.mouth + 2 and abs(b.y + b.r - h.y - T.cup.lip) < 4 then return true end
+  end
+end
+
 -- ── One tick ────────────────────────────────────────────────────────
 function World:physics()
   local b = self.ball
@@ -547,6 +574,7 @@ function World:physics()
     inVoid = self:inVoid()
     if inVoid then self:voidWalls(inVoid)
     elseif cube then self:hitCourseCube() else self:hitCourse() end
+    self:hitLids()
     self:hitSand()
     self:hitClouds()
     if self.state ~= "play" then return end
@@ -604,7 +632,7 @@ function World:checkCup()
   local b = self.ball
   local c = T.cup
   for _, h in ipairs(self.cups) do
-    if not h.gone and abs(b.x - h.x) < c.mouth and b.y + b.r > h.y + c.depth * 0.5 and b.y < h.y + c.depth + 4 then
+    if not h.lid and abs(b.x - h.x) < c.mouth and b.y + b.r > h.y + c.depth * 0.5 and b.y < h.y + c.depth + 4 then
       self.state = "sinking"
       self.sink = { cup = h, t = 0, x = b.x, y = b.y }
       b.vx, b.vy, b.spin, b.resting = 0, 0, 0, true
@@ -676,7 +704,7 @@ function World:sweepResting()
   if not b.resting or self.ride then self.float = 0; return end
   if self.ticks % 6 ~= 0 then return end
   local r = b.r + 2.5
-  local held = self.geo:touch(b.x, b.y, r) or self:onSand()
+  local held = self.geo:touch(b.x, b.y, r) or self:onSand() or self:onLid()
   if not held then
     for _, o in ipairs(self.objects) do
       if o.def.shape ~= "field" and not o.moves and not o.spin and abs(o.x - b.x) < o.R + r and abs(o.y - b.y) < o.R + r

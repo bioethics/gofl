@@ -34,7 +34,7 @@ local T = {
   repulsorField = 200, repulsorLift = 0.55, repulsorTicks = 180,
   fanRange = 280, fanStrength = 0.65, fanTicks = 150, wind_down = 60,
 
-  greenHalf = 60, sinkTicks = 40,                  -- level green either side of every cup
+  greenHalf = 80, sinkTicks = 40,                  -- level green either side of every cup
   teeX = 80, teeHalf = 44, teeRamp = 26,
 
   skimMin = 3.5, skimWater = 0.73, skimSand = 0.67,

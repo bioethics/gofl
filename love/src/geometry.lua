@@ -9,7 +9,7 @@ local floor, sqrt, abs, min, max, sin = math.floor, math.sqrt, math.abs, math.mi
 local CELL, COL = 160, 128
 
 -- The cup: a worn hollow in the green, then a proper straight-sided hole.
-T.cup = { dish = 44, lip = 4, mouth = 20, base = 17, depth = 30 }
+T.cup = { dish = 58, lip = 7, mouth = 24, base = 20, depth = 32 }
 do
   local c = T.cup
   c.outline = { { -c.dish, 0 }, { -c.mouth, c.lip }, { -c.base, c.depth }, { c.base, c.depth }, { c.mouth, c.lip }, { c.dish, 0 } }
