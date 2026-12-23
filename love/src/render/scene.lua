@@ -26,6 +26,7 @@ end
 function S.new(world, palette, o)
   local s = setmetatable({ w = world, pal = C.palettes[palette], fx = Fx.new(), t = 0, shake = 0, trail = {}, o = o or {} }, S)
   s.ground = Ground.new(world, s.pal)
+  Backdrop.want(Backdrop.sheets(palette))
   s.cam = { x = world.ball.x + 200, y = world.ball.y - 120, z = 1, panX = 0, panY = 0 }
   s.day = s.o.day or 0.1
   s.prev = { x = world.ball.x, y = world.ball.y, a = 0 }
@@ -134,7 +135,8 @@ end
 function S:plant()
   local w, pal = self.w, self.pal
   local kinds = ({ links = { "round", "gorse", "poplar", "fence", "gorse", "round" }, mesas = { "saguaro", "stones", "saguaro" }, downs = { "round", "blossom", "fence", "gorse" }, willows = { "willow", "reeds", "reeds", "round" },
-    alps = { "pine", "pine", "stones" }, domes = { "stones" }, ruin = { "dead", "stones" }, coils = { "lamp" }, cavern = { "shroom", "stones" } })[pal.scene]
+    alps = { "pine", "pine", "stones" }, domes = { "stones" }, ruin = { "dead", "stones" }, coils = { "lamp", "pine", "pine" }, cavern = { "shroom", "stones", "crystal" },
+    concrete = { "palm", "shrub", "palm" }, charts = { "round" } })[pal.scene]
   self.verge = {}
   if not kinds then return end
   for i = 0, floor(w.width / 170) do
@@ -160,13 +162,9 @@ function S:drawVerge(view, env)
     if v.x > view.x1 - 120 and v.x < view.x2 + 120 then
       local y = w.geo:groundY(v.x) + 5
       local s = v.s
-      if Backdrop.trees[v.kind] then Backdrop.trees[v.kind](v.x, y, (v.kind == "poplar" and 130 or v.kind == "willow" and 120 or v.kind == "dead" and 80 or v.kind == "saguaro" and 74 or 96) * s, c1, c2)
-      elseif v.kind == "blossom" then Backdrop.trees.round(v.x, y, 92 * s, hex("#f2c2c0"), hex("#c98f98"))
-      elseif v.kind == "gorse" then
-        for k = 0, 6 do G.set(k % 2 == 0 and c2 or c1); lg.circle("fill", v.x + (k - 3) * 9 * s, y - 8 * s - hash(k + v.i, 2) * 9 * s, (9 + hash(k + v.i, 3) * 6) * s) end
-        for k = 0, 11 do G.set("#f0cf4c"); lg.circle("fill", v.x + (hash(k + v.i, 4) - 0.5) * 62 * s, y - 6 - hash(k + v.i, 5) * 20 * s, 2) end
-      elseif v.kind == "stones" then
-        for k = 0, 2 do local r = (10 + hash(k + v.i, 2) * 13) * s; G.set(shade(hex(pal.far[3]), -0.12)); lg.ellipse("fill", v.x + (k - 1) * 20 * s, y - r * 0.4, r, r * 0.75); G.set(shade(hex(pal.far[3]), 0.12)); lg.ellipse("fill", v.x + (k - 1) * 20 * s - r * 0.15, y - r * 0.52, r * 0.75, r * 0.5) end
+      lg.setColor(1, 1, 1)
+      if Backdrop.stand(pal.scene, v.kind, v.x, y, s, v.i, hash(v.i, 95) < 0.5 and v.kind ~= "palm") then
+        if v.kind == "shroom" then G.set("#e8b860", 0.1); lg.circle("fill", v.x, y - 40 * s, 44 * s) end
       elseif v.kind == "reeds" then
         for k = 0, 9 do
           local x, h = v.x + (k - 5) * 6 * s, (26 + hash(k + v.i, 2) * 34) * s
@@ -180,9 +178,6 @@ function S:drawVerge(view, env)
         for r = 0, 1 do local pts = {}; for k = -2, 2 do local x = v.x + k * 24; pts[#pts + 1] = x; pts[#pts + 1] = w.geo:groundY(x) - 20 + r * 11 end; lg.line(pts) end
       elseif v.kind == "lamp" then
         G.set("#0d1626"); lg.setLineWidth(4); lg.line(v.x, y, v.x, y - 92 * s); G.set("#8fd0ee", 0.14); lg.circle("fill", v.x, y - 98 * s, 32); G.set("#c8ecfa"); lg.circle("fill", v.x, y - 98 * s, 8)
-      elseif v.kind == "shroom" then
-        for k = -1, 1 do local h = (22 + hash(k + v.i, 2) * 26) * s; local x = v.x + k * 17 * s
-          G.set(shade(hex(pal.far[1]), 0.3)); lg.rectangle("fill", x - 2.5, y - h, 5, h); G.set("#e8b860", 0.13); lg.circle("fill", x, y - h, h * 0.9); G.set("#c98a44"); lg.arc("fill", x, y - h + 4, 11 * s, pi, pi * 2, 20); G.set("#f0d8a0"); lg.circle("fill", x - 3, y - h - 1, 1.6) end
       end
     end
   end
@@ -281,19 +276,12 @@ function S:hums()
 end
 
 -- ── Drawing ─────────────────────────────────────────────────────────
-local function cloudDraw(c, pal, env)
-  local ghost = (c.ghost or 0) > 0 and 0.35 or 0.94
+local function cloudDraw(c)
   local sq = 1 - (c.squash or 0) * 0.12
-  lg.push(); lg.translate(c.x, c.y); lg.scale(1 + (1 - sq), sq)
-  local lo, hi = mix(env.sky[2], hex("#8a9ab0"), 0.35), mix(hex("#ffffff"), env.sky[3], 0.18)
-  G.set(lo, ghost); for _, p in ipairs(c.puffs) do lg.circle("fill", p[1], p[2] + 5, p[3], 32) end
-  local l, r, low = 0, 0, 0
-  for _, p in ipairs(c.puffs) do l, r, low = min(l, p[1] - p[3]), max(r, p[1] + p[3]), max(low, p[2] + p[3]) end
-  l, r = l - 4 * c.s, r + 4 * c.s
-  lg.rectangle("fill", l, low - 19 * c.s, r - l, 24 * c.s, 12 * c.s)
-  G.set(hi, ghost); for _, p in ipairs(c.puffs) do lg.circle("fill", p[1] - 2, p[2] - 2, p[3] * 0.93, 32) end
-  lg.rectangle("fill", l + 2 * c.s, low - 21 * c.s, r - l - 6 * c.s, 19 * c.s, 9.5 * c.s)
-  lg.pop()
+  local l, r, top, low = 0, 0, 0, 0
+  for _, p in ipairs(c.puffs) do l, r, top, low = min(l, p[1] - p[3]), max(r, p[1] + p[3]), min(top, p[2] - p[3]), max(low, p[2] + p[3]) end
+  lg.setColor(1, 1, 1, (c.ghost or 0) > 0 and 0.35 or 0.97)
+  Backdrop.cloud(c.x + (l + r) / 2, c.y + low * sq + 2, (r - l + 14) * (2 - sq), (low - top + 8) * sq, floor(abs(c.puffs[1][3] * 7)))
 end
 
 local function birdDraw(b, t)
@@ -529,9 +517,8 @@ function S:draw(alpha, dt, session, hide)
   self.gale = (self.gale or 0) + (w.wind and w.wind.dir * w.wind.strength or 0) * dt
   if not self.frozenCam then self:updateCamera(dt) end
   local env = Backdrop.env(pal, Save.data.settings.dayNight and self.day or nil)
-  if pal.scene == "links" and not Save.data.settings.dayNight then env = Backdrop.env(pal) end
   self.env = env
-  local tint = env.tint
+  local tint = env.near or env.tint
   local hw, hh = G.w / 2 / c.z, G.h / 2 / c.z
   local view = { x1 = c.x - hw, x2 = c.x + hw, y1 = c.y - hh, y2 = c.y + hh }
 
@@ -549,7 +536,7 @@ function S:draw(alpha, dt, session, hide)
 
   lit()
   self:drawVerge(view, env)
-  for _, k in ipairs(w.clouds) do if inView(k.x, k.y, 200) then cloudDraw(k, pal, env) end end
+  for _, k in ipairs(w.clouds) do if inView(k.x, k.y, 200) then cloudDraw(k) end end
   if w.birdie then birdDraw(w.birdie, self.t) end
   for _, o in ipairs(w.objects) do
     if o.moves and inView(o.x, o.y, o.R + 400) then Props.track(o) end

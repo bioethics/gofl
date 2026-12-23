@@ -13,14 +13,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '../..'))
 
 
-def save(img, path):
+def save(img, path, flat=True):
     """Trim to a palette where that costs nothing visible; keep alpha smooth."""
     a = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
     a[a[..., 3] == 0] = 0
     im = Image.fromarray(a, 'RGBA')
     q = im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
     err = np.abs(np.asarray(q.convert('RGBA'), np.int16) - a).mean()
-    (q if err < 1.6 else im).save(path, optimize=True)
+    (q if flat and err < 1.6 else im).save(path, optimize=True)
     return os.path.getsize(path), err
 
 
@@ -45,10 +45,14 @@ def preview(scene, path, positions=(300, 1500)):
             im += (c - im) * np.clip(r * h - d + 0.5, 0, 1)[..., None]
         for L in scene['layers']:
             s = Image.fromarray((np.clip(L['img'], 0, 1) * 255).astype(np.uint8), 'RGBA')
-            s = s.resize((round(PERIOD), round(s.height / PRINT)), Image.LANCZOS)
+            s = s.resize((round(L.get('period', PERIOD)), round(s.height / PRINT)), Image.LANCZOS)
             s = np.asarray(s, np.float32) / 255
             x0 = int(cx * 1.0 * L['p'] / 0.36 + L.get('dx', 0)) % s.shape[1]
-            s = np.roll(s, -x0, 1)[:, :w]
+            s = np.roll(s, -x0, 1)
+            s = np.concatenate([s, s], 1)[:, :w]
+            if L.get('tile'):
+                s = np.concatenate([s, s, s])[:h]
+                L = dict(L, sky=True, top=0)
             y0 = int(round((0 if L.get('sky') else hz) - L['top']))
             for (a, b) in [(max(0, y0), min(h, y0 + s.shape[0]))]:
                 p = s[a - y0:b - y0]
@@ -59,29 +63,54 @@ def preview(scene, path, positions=(300, 1500)):
     Image.fromarray((np.clip(np.concatenate(out), 0, 1) * 255).astype(np.uint8)).save(path)
 
 
+def lua(v):
+    if v is None:
+        return 'nil'
+    if isinstance(v, bool):
+        return 'true' if v else 'false'
+    if isinstance(v, (int, float)):
+        return f'{v:g}'
+    if isinstance(v, str):
+        return json.dumps(v)
+    if isinstance(v, dict):
+        return '{ ' + ', '.join(f'{k} = {lua(q)}' for k, q in v.items() if q is not None) + ' }'
+    return '{ ' + ', '.join(lua(q) for q in v) + ' }'
+
+
 def main():
     args = sys.argv[1:]
     pv = args[args.index('--preview') + 1] if '--preview' in args else None
     dry = '--dry' in args
     names = [a for i, a in enumerate(args) if not a.startswith('--') and (i == 0 or args[i - 1] != '--preview')]
     import scenes
-    for n in names or list(scenes.SCENES):
+    os.makedirs(ROOT + '/assets/scenes', exist_ok=True)
+    os.makedirs(ROOT + '/data/scenery', exist_ok=True)
+    note = '-- Written by tools/paint/paint.py; edit scenes.py there instead.\n'
+    for n in names or list(scenes.SCENES) + ['verge']:
         t = time.time()
+        if n == 'verge':
+            img, quads = scenes.verge()
+            b, e = save(img, ROOT + '/assets/scenes/verge.png', flat=False)
+            open(ROOT + '/data/scenery/verge.lua', 'w').write(note + 'return ' + lua(dict(w=img.shape[1], h=img.shape[0], quads=quads)) + '\n')
+            print(f'verge: {b // 1024} KB, {time.time() - t:.0f} s', flush=True)
+            continue
         sc = scenes.SCENES[n]()
         if pv:
             preview(sc, os.path.join(pv, 'pv-' + n + '.png'))
         size = 0
         if not dry:
-            os.makedirs(ROOT + '/assets/scenes', exist_ok=True)
-            L = []
+            rows = []
             for i, l in enumerate(sc['layers']):
-                f = f'{n}-{i + 1}.png'
-                b, e = save(l['img'], f'{ROOT}/assets/scenes/{f}')
+                b, e = save(l['img'], f'{ROOT}/assets/scenes/{n}-{i + 1}.png')
                 size += b
-                bot = l['img'][-1, :, :3].mean(0)
-                L.append(dict(file=f, p=l['p'], top=round(l['top'], 2), sky=l.get('sky'), drift=l.get('drift'), haze=l.get('haze'),
-                              base=[round(float(v), 3) for v in bot], lamps=[[round(v, 1) for v in q] for q in l.get('lamps', [])] or None))
-            json.dump(L, open(f'{ROOT}/assets/scenes/{n}.json', 'w'))
+                q = dict(file=f'{n}-{i + 1}.png', p=l['p'], top=round(l['top'], 2), base=[round(float(v), 3) for v in l['img'][-1, :, :3].mean(0)])
+                for k in ('sky', 'drift', 'py', 'tile', 'period', 'cap'):
+                    if l.get(k) is not None:
+                        q[k] = l[k]
+                if l.get('lamps'):
+                    q['lamps'] = [[round(float(v), 1) for v in z] for z in l['lamps']]
+                rows.append('  ' + lua(q) + ',\n')
+            open(f'{ROOT}/data/scenery/{n}.lua', 'w').write(note + 'return {\n  ink = ' + lua(sc['sky']) + ', sun = ' + lua(sc['sun']) + ',\n' + ''.join(rows) + '}\n')
         print(f'{n}: {len(sc["layers"])} sheets, {size // 1024} KB, {time.time() - t:.0f} s', flush=True)
 
 

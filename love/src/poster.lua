@@ -3,6 +3,7 @@ local G = require("src.gfx")
 local U = require("src.util")
 local World = require("src.world")
 local Scene = require("src.render.scene")
+local Backdrop = require("src.render.backdrop")
 local lg = love.graphics
 local P = { cache = {}, w = 188, h = 238 }
 
@@ -49,11 +50,16 @@ function P.get(course)
   if c and c.px == G.px then return c.cv end
   return c and c.cv
 end
--- Prints at most one poster per call, so nobody waits.
+-- Prints at most one poster per call, and only once its scenery has arrived, so nobody waits.
 function P.press(list)
   for _, c in ipairs(list) do
     local q = P.cache[c.id]
-    if not q or q.px ~= G.px then P.cache[c.id] = { cv = P.make(c), px = G.px }; return false end
+    if not q or q.px ~= G.px then
+      Backdrop.update(1)
+      local sheets = Backdrop.sheets(c.palette)
+      if Backdrop.ready(sheets) then Backdrop.finish(sheets); P.cache[c.id] = { cv = P.make(c), px = G.px } end
+      return false
+    end
   end
   return true
 end

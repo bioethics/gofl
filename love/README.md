@@ -19,7 +19,9 @@ Saves live in LÖVE's own folder: `%APPDATA%\LOVE\gofl` on Windows, `~/Library/A
 
 ## Playing
 
-You start with three hits and get to the far end of a course by being paid for how far you got. Sink holes for money, spend it in the pro shop between rounds, go again. A course is finished when the last hole is sunk; fewer rounds is better. Long courses have a halfway house: sink any hole at or past it and later rounds start from there. In the Vault, where the rooms are sealed off from one another, every cup you sink works that way.
+You start each round on the first tee with three hits. Only a sunk hole pays, and sinking one ends the round, so every flag you fly past is a wager on the next. Later holes pay more, and unused hits sweeten it. Spend the money in the pro shop, then go again from the start. A course is finished when you sink the last hole; fewer rounds is better.
+
+The rooms of the Vault are joined by teleporters. The way on is often through one.
 
 | | Mouse and keys | Gamepad |
 |---|---|---|
@@ -57,6 +59,13 @@ Ground snaps to 20 px (two yards), things to 10 px, and rotation to the multiple
 - `src/courses.lua` lists the courses with their palettes and pars; `src/tuning.lua` holds the numbers worth fiddling with; `src/defs.lua` is the catalogue of placeable things.
 - `src/render/` draws the world, `src/screens/` holds the screens, `src/ui.lua` the buttons.
 - `data/` was converted from the browser game by `tools/convert_levels.js`, which is also where coordinates and angles were snapped to the grid.
+- `tools/paint/` is the paint shop. The country behind each course is painted ahead of time as long wrapping sheets, which `src/render/backdrop.lua` slides past at different speeds and tints for the time of day. `scenes.py` says what each course looks out on; `engine.py` has the ground, light, trees and clouds.
+
+To repaint a scene (needs Python with numpy, scipy, numba and pillow; allow a few minutes each):
+
+```bash
+python love/tools/paint/paint.py links
+```
 
 ## Tests
 
@@ -64,4 +73,4 @@ Ground snaps to 20 px (two yards), things to 10 px, and rotation to the multiple
 sh love/tests/all.sh
 ```
 
-plays every course with a bot and prints how many rounds it took. The bot has very good aim; put `CLUMSY=1` in front for one that doesn't, and `BUDGET=60` to let each course run for a minute of processor time instead of twenty seconds. Pars sit between the two. `luajit love/tests/world.lua` (from inside `love/`) is a quicker check that nothing in the physics falls over.
+plays every course with a bot and prints how many rounds it took. The bot has very good aim; put `CLUMSY=1` in front for one that doesn't, and `BUDGET=60` to let each course run for a minute of processor time instead of twenty seconds. Pars are the browser game's. `luajit love/tests/world.lua` (from inside `love/`) is a quicker check that nothing in the physics falls over.

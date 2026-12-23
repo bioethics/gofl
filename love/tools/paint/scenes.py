@@ -2,7 +2,7 @@
 import math
 import numpy as np
 from engine import *
-from engine import _blobs
+from engine import _blobs, _blit, _round, _hash2
 
 SCENES = {}
 
@@ -32,6 +32,7 @@ def clubhouse(d, k):
     P = lambda *q: [(x * k, y * k) for x, y in q]
     R = lambda x, y, w, h, c: d.rectangle([x * k, y * k, (x + w) * k, (y + h) * k], fill=c)
     cream, shade, roof, dark, lead = '#f6ecd2', '#cdbf9f', '#a3483a', '#7c332d', '#5b4a44'
+    R(20, 6, 9, 22, dark); R(134, 6, 9, 22, dark); R(184, 22, 8, 20, dark)
     R(6, 44, 150, 40, cream); R(6, 44, 58, 40, '#e9dcbd'); R(156, 52, 54, 32, shade)
     d.polygon(P((0, 46), (14, 18), (150, 18), (164, 46)), fill=roof)
     d.polygon(P((0, 46), (14, 18), (56, 18), (56, 46)), fill=dark)
@@ -45,7 +46,6 @@ def clubhouse(d, k):
     for x in range(8, 156, 12): R(x, 62, 2, 22, '#fffaf0')
     R(6, 61, 150, 3, '#fffaf0')
     for x in (164, 178, 192): R(x, 60, 7, 12, lead)
-    for x in (22, 130, 176): R(x, 6, 8, 18, dark)
 
 
 def lighthouse(d, k):
@@ -251,7 +251,7 @@ def mesas():
     c = tones(lit(s, 0.28, 0.12, size=46), inks('#94503f', '#bd7649', '#dca05f', '#efc481', '#fbdfa6'))
     c = over(c, tones(lit(s, 0.24, 0.12, size=30), ROCK), smooth(s.slope, 0.1, 0.18))
     c = strata(s, c, 80, 5)
-    rip = np.sin((s.Z * 0.2 + s.X * 0.05 + s.fbm(160, 2, 9) * 8))
+    rip = np.sin((s.Z * 0.2 + s.X / s.span * 2 * math.pi * round(s.span * 0.008) + s.fbm(160, 2, 9) * 8))
     c = over(c, rgb('#cd8d55'), smooth(rip, 0.5, 0.7) * smooth(s.fbm(s.span / 6, 2, 33), 0.02, 0.2) * 0.4 * (s.slope < 0.1))
     sg = s.plant('bush', 420, 30, SAGE, smooth(s.fbm(s.span / 9, 3, 8), -0.02, 0.25) * (s.slope < 0.12), seed=3)
     sg += s.plant('cactus', 40, 100, SAGUARO, 1.0 * (s.slope < 0.05), seed=4, t=(0.15, 1), vary=0.45)
@@ -558,7 +558,7 @@ def domes():
         q = np.random.default_rng(sd)
         a = q.random(n) * 6.283
         bx, by = u * NX + np.cos(a) * r * K * 0.3, y * K + np.sin(a) * r * K * 0.2
-        _blobs(sky.rgb, sky.a, sky.d, bx, by, r * K * (0.72 + 0.2 * q.random(n)), q.random(n) * r * K * 0.1, 0.5, inks('#7d4334', '#b87855', '#e3b487', '#f8dcb4'), sd, 0.1, u * NX, y * K, r * K, -0.1)
+        _blobs(sky.rgb, sky.a, sky.d, bx, by, r * K * (0.72 + 0.2 * q.random(n)), q.random(n) * r * K * 0.1, 0.5, inks('#7d4334', '#b87855', '#e3b487', '#f8dcb4'), sd, 0.0, u * NX, y * K, r * K, -0.1)
     out.append(dict(img=sky.finish(), p=0.012, top=0, sky=True, drift=0.5))
 
     s = Strip(56, 6, 170, 1000, seed=5)
@@ -578,7 +578,7 @@ def domes():
     s = Strip(124, 26, 120, 1000, seed=16)
     pw = 1 / s.sm
     n = s.fbm(s.span / 6, 5, 1, gain=0.42)
-    s.h = ((smooth(n, 0.02, 0.07) * 40 + smooth(n, 0.16, 0.2) * 34 + smooth(n, 0.3, 0.33) * 24 + (n + 0.4) * 22) * pw).astype(np.float32)
+    s.h = ((smooth(n, 0.02, 0.07) * 40 + smooth(n, 0.16, 0.2) * 34 + smooth(n, 0.3, 0.33) * 24 + (n + 0.4) * 22) * pw * smooth(s.T, 0.12, 0.34)).astype(np.float32)
     s.light()
     c = tones(lit(s, 0.26, 0.12, size=40 * pw), RUST)
     c = over(c, tones(lit(s, 0.34, 0.1, size=60 * pw), DUST), smooth(-s.slope, -0.1, -0.05))
@@ -595,15 +595,15 @@ def domes():
     rock = s.plant('bush', 900, 20, RUST, smooth(s.fbm(s.span / 12, 3, 8), 0.0, 0.3), seed=3)
     s.shadows(rock, 0.5, 0.5)
     for u, t in [(0.3, 0.5), (0.8, 0.45)]:
-        s.drop_shadow(u, t, 62, 66); s.drop_shadow(u + 0.035, t + 0.06, 40, 44)
+        s.drop_shadow(u, t, 98, 104); s.drop_shadow(u + 0.04, t - 0.08, 62, 66)
     c = over(c, tones(lit(s, 0.08), DUST), (s.shadow < 0.5) * 0.8)
     s.print(c, (0.02, 0.24), hazec)
     s.draw(rock)
     L = [(55, 50, 10, 14)]
     for u, t in [(0.3, 0.5), (0.8, 0.45)]:
-        s.sprite(u + 0.035, t + 0.06, 78, 42, lambda d, k: glasshouse(d, k * 0.65), lamps=[(36, 32, 6, 9)])
-        s.sprite(u, t, 120, 64, glasshouse, lamps=L)
-        s.sprite(u - 0.028, t, 40, 90, mast)
+        s.sprite(u, t, 192, 102, lambda d, k: glasshouse(d, k * 1.6), lamps=[(88, 80, 16, 22)])
+        s.sprite(u + 0.04, t - 0.08, 120, 64, glasshouse, lamps=L)
+        s.sprite(u - 0.032, t, 60, 135, lambda d, k: mast(d, k * 1.5))
     out.append(sheet(s, 0.22))
 
     s = Strip(350, 106, 110, 1100, seed=33)
@@ -664,7 +664,9 @@ def storm():
     s.h = ((s.fbm(s.span / 6, 5, 1, gain=0.42) + 0.2) * 50 * pw).astype(np.float32)
     for u, r, tall in [(0.2, 210, 128), (0.66, 150, 92)]:
         d = s.disc(u, 0.6, r * pw) + s.fbm(70 * pw, 5, int(u * 100)) * 0.1
-        s.h = np.maximum(s.h, np.minimum(np.clip(1 - d, 0, 1) ** 1.7 * tall, tall * 0.72) * pw + s.h * 0.4).astype(np.float32)
+        cone = np.clip(1 - d, 0, 1) ** 1.6 * tall
+        cone = np.where(cone > tall * 0.74, tall * 0.74 - smooth(cone, tall * 0.74, tall * 0.8) * 12 + s.fbm(14 * pw, 3, 7) * 6, cone)
+        s.h = np.maximum(s.h, cone * pw + s.h * 0.4).astype(np.float32)
     s.light(back, reach=500)
     c = tones(lit(s, 0.1, 0.16, size=30 * pw), ASH)
     s.print(c, (0.24, 0.5), hazec)
@@ -676,7 +678,7 @@ def storm():
         craters(s, 26, 40 / s.sm * 0.4, 160 / s.sm * 0.4, seed + 1, 0.2)
         s.light(back)
         c = tones(lit(s, 0.12, 0.18, size=50 / s.sm * 0.3), CHAR)
-        ember = smooth(s.fbm(s.span / 60, 3, 13), 0.34, 0.36)
+        ember = smooth(s.fbm(s.span / 22, 4, 13, mode='ridge'), 0.8, 0.83) * smooth(s.fbm(s.span / 8, 3, 14), 0.02, 0.14)
         c = over(c, rgb('#ff8a3c'), ember * 0.75)
         s.print(c, haze, hazec)
         rr = np.random.default_rng(seed)
@@ -694,7 +696,7 @@ def storm():
     craters(s, 20, 50, 260, 12, 0.2)
     s.light(back)
     c = tones(lit(s, 0.08, 0.2, size=36), CHAR)
-    ember = smooth(s.fbm(s.span / 60, 3, 13), 0.36, 0.38)
+    ember = smooth(s.fbm(s.span / 12, 4, 13, mode='ridge'), 0.84, 0.865) * smooth(s.fbm(s.span / 6, 3, 14), 0.02, 0.14)
     c = over(c, rgb('#ff8a3c'), ember * 0.8)
     s.print(c, (0.0, 0.12), hazec)
     dead = s.plant('bush', 260, 26, CHAR, smooth(s.fbm(s.span / 7, 3, 8), 0.0, 0.3), seed=3)
@@ -769,8 +771,8 @@ def coils():
     for y1, y2, top, seed, p, haze, size, n in [(200, 64, 130, 34, 0.22, (0.05, 0.3), 190, 9), (350, 108, 150, 47, 0.36, (0.0, 0.14), 190, 4)]:
         s = Strip(y1, y2, top, 1000, seed=seed)
         s.h = ((s.fbm(s.span / 5, 5, 1, gain=0.38) + 0.06) * 92 / s.sm * smooth(s.T, -0.4, 0.8)).astype(np.float32)
-        drift = np.sin(s.Z * 0.12 + s.X * 0.03 + s.fbm(200, 2, 9) * 9)
-        s.h += (smooth(drift, 0.2, 0.9) * 3).astype(np.float32)
+        drift = np.sin(s.Z * 0.11 + s.X / s.span * 2 * math.pi * round(s.span * 0.004) + s.fbm(260, 2, 9) * 8)
+        s.h += (smooth(drift, 0.0, 1.0) * 1.5 * smooth(s.fbm(s.span / 7, 2, 19), -0.1, 0.25)).astype(np.float32)
         s.light(moon)
         c = tones(lit(s, 0.14, 0.12, size=50), NIGHTSNOW)
         c = over(c, tones(lit(s, 0.1, 0.1), NIGHTROCK), np.maximum(smooth(s.slope, 0.1, 0.16), smooth(s.fbm(s.span / 14, 4, 5), 0.24, 0.27)))
@@ -792,7 +794,7 @@ def coils():
 
 
 # ── Underground ──────────────────────────────────────────────────────
-CAVE = inks('#1b1318', '#33232a', '#573a37', '#8f5f44', '#d9a05c')
+CAVE = inks('#1c1218', '#35222a', '#5a3a38', '#8f5d44', '#cf9458')
 CRYST = inks('#24485a', '#37758a', '#63b0b8', '#b6ecdf')
 AMETH = inks('#43295c', '#6d458c', '#a878c0', '#e6c2ec')
 
@@ -824,48 +826,64 @@ def toadstool(d, k):
 
 @scene
 def cavern():
-    hazec = rgb('#b87a48')
+    hazec = rgb('#d99a55')
     out = []
-    glow = (0.55, 0.42, 0.34)
+    glow = (0.42, 0.5, 0.5)                                     # daylight, or something like it, from further in
 
-    def hall(y1, y2, seed, p, haze, amp, n, tall, deco):
+    def hall(y1, y2, up, seed, p, haze, amp, groups, tall, deco, lake):
         parts = []
         for roof in (0, 1):
-            s = Strip(y1, y2, y1, 950, seed=seed + roof * 5)
+            s = Strip(up if roof else y1, y2, up if roof else y1, 950, seed=seed + roof * 5)
             pw = 1 / s.sm
             s.h = ((s.fbm(s.span / 5, 5, 1, gain=0.45) + 0.1) * amp * pw).astype(np.float32)
             rr = np.random.default_rng(seed + roof)
-            hang = [(rr.random(), rr.uniform(0.1, 1), pw * rr.uniform(9, 26) * (1.2 if roof else 1.5), pw * tall * rr.uniform(0.25, 1) ** 1.5 * (1.25 if roof else 0.8)) for _ in range(n)]
-            s.stamp('spike', hang, 0.4)
-            s.light(glow, cast=0.8)
-            c = tones(lit(s, 0.16, 0.2, size=24 * pw), CAVE)
+            hang = []
+            for g in range(groups):                             # dripstone keeps company
+                u, t, big = rr.random(), rr.uniform(0.05, 1), rr.uniform(0.45, 1)
+                for q in range(rr.integers(3, 8)):
+                    k = big * rr.uniform(0.25, 1)
+                    hang.append(((u + rr.normal() * 0.018) % 1, np.clip(t + rr.normal() * 0.07, 0, 1), pw * (16 + 34 * k) * (1.0 if roof else 1.25), pw * tall * k ** 1.3 * (1.3 if roof else 0.8)))
+            s.stamp('spike', hang, 0.35)
+            s.h += (s.fbm(16 * pw, 2, 41, stretch=0.35) * 5 * pw * smooth(s.h, amp * 0.6 * pw, amp * 1.4 * pw)).astype(np.float32)
+            s.light(glow, cast=0.8, reach=200)
+            v = lit(s, 0.12, 0.07, size=120 * pw)
+            v = v * (0.62 + 0.38 * s.T)                         # darker the nearer it comes
+            c = tones(v * (0.9 if roof else 1), CAVE)
             if roof:
-                s.print(c * 0.86, haze, hazec)
+                s.print(c, haze, hazec)
             else:
-                pool = smooth(-s.fbm(s.span / 6, 4, 12), 0.2, 0.22) * (s.slope < 0.12)
-                w = tones(0.35 + 0.5 * s.T + (s.glints(80) > 0.4) * 0.3, inks('#3a3a48', '#6a5a50', '#b0814f', '#f2c274'))
-                s.print(over(c, w, pool), haze, hazec)
-                if deco:
-                    for q in range(deco):
-                        u, t = rr.random(), rr.uniform(0.25, 0.95)
-                        if rr.random() < 0.6:
-                            s.sprite(u, t, 90, 82, crystal(CRYST if rr.random() < 0.55 else AMETH, q + seed), sink=4)
-                        else:
-                            s.sprite(u, t, 84, 70, toadstool, sink=3)
+                wet = smooth(-s.fbm(s.span / 5, 4, 12) + lake, 0.1, 0.12) * (s.h < amp * 0.55 * pw)
+                w = tones(0.3 + 0.6 * s.T, inks('#28434e', '#3f7276', '#73a792', '#e6cf96'))
+                w = over(w, rgb('#ffeec0'), (s.glints(int(60 * 0.36 / p), long=10) > 0.48) * 0.7)
+                s.print(over(c, w, wet), haze, hazec)
+                s.reflect(wet, 0.34, 2.4)
+                for q in range(deco):
+                    u, t = rr.random(), rr.uniform(0.2, 0.95)
+                    i, j = s.at(u, t)
+                    if wet[i, j] > 0.1:
+                        continue
+                    if rr.random() < 0.62:
+                        z = rr.uniform(0.8, 1.7)
+                        s.sprite(u, t, 90 * z, 82 * z, lambda d, k, f=crystal(CRYST if rr.random() < 0.55 else AMETH, q + seed), z=z: f(d, k * z), sink=4)
+                    else:
+                        s.sprite(u, t, 84, 70, toadstool, sink=3)
             parts.append(s.finish())
         f, r = parts[0], parts[1][::-1]
-        n_ = min(len(f), len(r))
-        a = r[:n_, :, 3:]
-        img = f[:n_].copy()
-        img[..., :3] = f[:n_, :, :3] * (1 - a) + r[:n_, :, :3] * a
-        img[..., 3:] = 1 - (1 - f[:n_, :, 3:]) * (1 - a)
-        img[..., :3] = np.where(img[..., 3:] < 1e-3, r[:n_, :, :3], img[..., :3])
-        return dict(img=img, p=p, top=y1, lamps=[], roof=True)
-    out.append(hall(64, 9, 4, 0.05, (0.3, 0.72), 26, 60, 60, 0))
-    out.append(hall(150, 40, 13, 0.12, (0.12, 0.46), 44, 46, 120, 14))
-    out.append(hall(262, 96, 22, 0.22, (0.03, 0.26), 62, 26, 200, 16))
-    out.append(hall(420, 172, 31, 0.36, (0.0, 0.1), 70, 13, 230, 7))
-    return dict(sky=['#1b1318', '#5a3a30', '#e8b060', '#e8b060'], sun=None, layers=out)
+        H = int(round((up + y1) * PRINT))
+        img = np.zeros((H, f.shape[1], 4), np.float32)
+        img[:min(H, len(r))] = r[:H]
+        o = H - len(f)                                          # the floor strip reaches y1 up; the roof reaches up
+        n = f if o >= 0 else f[-o:]
+        o = max(0, o)
+        al = n[..., 3:]
+        img[o:, :, :3] = np.where(al > 1e-3, img[o:, :, :3] * (1 - al) + n[..., :3] * al, img[o:, :, :3])
+        img[o:, :, 3:] = 1 - (1 - img[o:, :, 3:]) * (1 - al)
+        return dict(img=img, p=p, top=up, lamps=[], cap=[0.05, 0.035, 0.05])
+    out.append(hall(60, 9, 80, 4, 0.05, (0.42, 0.86), 26, 14, 60, 0, 0.1))
+    out.append(hall(140, 38, 190, 13, 0.12, (0.16, 0.56), 40, 9, 120, 12, 0.08))
+    out.append(hall(240, 92, 330, 22, 0.22, (0.03, 0.3), 56, 6, 190, 14, 0.02))
+    out.append(hall(400, 168, 620, 31, 0.36, (0.0, 0.08), 66, 3, 240, 8, -0.05))
+    return dict(sky=['#1b1318', '#5a3a30', '#f2c67c', '#f7d596'], sun=None, layers=out)
 
 
 # ── Tropicália: cut paper ────────────────────────────────────────────
@@ -880,6 +898,7 @@ def concrete():
         g = (s.fbm(s.span / 4, 2, 1, gain=0.3) + (0.02 if sea is not None else 0.3)) * amp * pw
         s.h = np.maximum(g, 0).astype(np.float32) if sea is not None else g.astype(np.float32)
         s.stamp('loaf', [(u, t, r * pw, h * pw) for u, t, r, h in loaves], 0.3)
+        s.fit(top - 8)
         s.light((0.8, 0.5, -0.12), cast=0)
         c = tones(0.2 + s.lam * 0.9, ramp, soft)
         if ground is not None:
@@ -918,8 +937,9 @@ def concrete():
     s = Strip(350, 108, 170, 1000, seed=22)
     s.h = ((s.fbm(s.span / 3, 2, 1, gain=0.3) + 0.1) * 90 / s.sm).astype(np.float32)
     s.light((0.8, 0.5, -0.12), cast=0)
-    wave = np.sin(s.T * 34 + np.sin(s.X / s.span * 2 * math.pi * 26) * 2.2) > 0      # the calçadão
-    c = over(np.broadcast_to(rgb('#fff0d2'), s.X.shape + (3,)), rgb('#3a1c3c'), wave)
+    row = np.log(s.z / s.z[0])[:, None] * 21                  # the calçadão, in a quieter pair of inks than Copacabana's
+    wave = np.sin(row + np.sin(s.X / s.span * 2 * math.pi * 26) * 1.5) > 0
+    c = over(np.broadcast_to(rgb('#ffdcae'), s.X.shape + (3,)), rgb('#e9825f'), wave)
     beds = smooth(s.fbm(s.span / 7, 2, 9), 0.06, 0.064)
     c = over(c, tones(0.3 + s.lam * 0.6 + s.fbm(s.span / 5, 2, 4) * 0.7, inks('#0f5a45', '#1c8a52', '#4fb85a'), flat), beds)
     s.print(c, (0, 0.0), rgb('#ff9a5c'))
@@ -953,16 +973,17 @@ def charts():
         yy = np.arange(s.H, dtype=np.float32)[:, None] / K
         xx = np.arange(NX, dtype=np.float32)[None] / K
         on = s.a > 0.5
+        g = np.maximum(g, 0.03)
         rows = np.abs(((g ** 0.8) * line) % 1 - 0.5) * 2                        # 1 mid-line
         hat = np.abs(((xx * 0.9 + yy * 1.1) / 4.2) % 1 - 0.5) * 2
-        k1 = rows > 0.62 + 0.5 * smooth(v, 0.2, 0.86) - 0.12
+        k1 = (rows > 0.62 + 0.5 * smooth(v, 0.2, 0.86) - 0.12) & (g > 0.035)
         k2 = (hat > 0.66) & (v < 0.36)
         k3 = (np.abs(((xx * -0.7 + yy * 1.2) / 4.6) % 1 - 0.5) * 2 > 0.7) & (v < 0.24)
         inked = (k1 | k2 | k3) & on
         inked = np.where(wet > 0.5, (rows > 0.8) & (np.sin(xx * 0.18 + np.floor(g ** 0.8 * line) * 1.7) > -0.2), inked)
-        edge = on & ((np.roll(s.d, 3, 0) - s.d) > 0.02)                          # an outline wherever land falls away
+        edge = on & ((np.roll(s.d, 3, 0) - s.d) > 0.02) & (wet < 0.5)                          # an outline wherever land falls away
         col = np.broadcast_to(rgb(wash), s.rgb.shape) * 1.0
-        col = over(col, rgb('#cfdcd0'), wet * 0.8)
+        col = over(col, rgb('#cbd9cf'), wet * 0.9)
         col = over(col, paper, smooth(v, 0.5, 0.8) * 0.7 * (1 - wet))
         col = over(col, ink, inked * (0.8 - haze)); col = over(col, ink, edge * (0.95 - haze))
         s.rgb = col.astype(np.float32)
@@ -976,3 +997,343 @@ def charts():
     s.draw(tr)
     out.append(sheet(s, 0.3))
     return dict(sky=['#efe4ca', '#f3e9d2', '#f5edd9', '#f5edd9'], sun=None, layers=out)
+
+
+# ── The Vault: a banking hall after hours ────────────────────────────
+MARBLE = inks('#0e1626', '#18253c', '#273a58', '#3d567a', '#6581a0')
+BRONZE = inks('#2a1c1a', '#573a26', '#94683a', '#cfa050', '#f7e0a0')
+AMBER = inks('#1d2234', '#4a3a3a', '#8d6440', '#d09a54', '#ffe2a2')
+
+
+def rounded(x, r):
+    """The bulge of a column r wide."""
+    return np.sqrt(np.clip(1 - (x / r) ** 2, 0, 1)) * r
+
+
+def arch(x, y, w, spring):
+    """Signed px inside a round-headed opening w to each side, springing at y = spring."""
+    return np.where(y > spring, w - np.abs(x), w - np.sqrt(x * x + (y - spring) ** 2))
+
+
+@scene
+def vault():
+    out = []
+
+    def coat(s, v, warm, metal=None, soft=0.3):
+        """Moonlit marble, warmed in steps wherever a lamp reaches it, with bronze where asked."""
+        c = tones(v, MARBLE, soft)
+        c = over(c, tones(v * 0.45 + warm * 1.15, AMBER, soft), smooth(warm, 0.05, 0.5))
+        if metal is not None:
+            c = over(c, tones(v * 0.62 + warm * 0.75 + 0.1, BRONZE, soft), metal)
+        return c
+
+    # the far wall: tall windows, and every so often the door everybody has heard about
+    s = Relief(PERIOD, 780, 640, 5)
+    x, k = s.bay(8)
+    door = (k % 4 == 1)
+    y0 = 640
+    fl = 40.0
+    A = arch(x, s.y, 104, 330)
+    win = np.where(door, -1.0, A)
+    s.h += np.where(win > 0, -26.0, 0) + smooth(-np.abs(win + 9), -9, -7) * 9
+    s.h += smooth(np.abs(x), 158, 160) * 14                                      # pilasters
+    s.h += smooth(-np.abs(s.y - 150), -16, -14) * 22 + smooth(-np.abs(s.y - 122), -9, -7) * 34 + smooth(-s.y, -96, -94) * 18
+    s.h += smooth(-np.abs(s.y - (y0 + fl - 34)), -12, -10) * 12
+    d = np.sqrt(x * x + (s.y - 452) ** 2) / 0.9
+    ang = np.arctan2(s.y - 452, x)
+    dr = np.where(door, d, 1e4)
+    frame = smooth(-np.abs(dr - 176), -16, -14)
+    leaf = smooth(-dr, -154, -152)
+    s.h = np.where(leaf > 0.5, 6 + smooth(-np.abs(dr - 140), -12, -10) * 12 + smooth(-dr, -98, -96) * 8 + smooth(-dr, -40, -38) * 14, s.h)
+    s.h = np.where(frame > 0.5, 26 - np.abs(dr - 176) * 0.5, s.h)
+    spoke = np.where(door, np.abs(np.sin(ang * 4)) * dr, 1e4) < 5.5
+    s.h = np.where(spoke & (dr < 92), 34, s.h)
+    s.h = np.where(np.abs(dr - 92) < 6, 36 - np.abs(dr - 92), s.h)
+    bolt = np.where(door, np.hypot((((ang / (2 * math.pi) * 20) % 1) - 0.5) * 2 * math.pi / 20 * 140, dr - 140), 1e4)
+    s.h = np.where(bolt < 7, 20 + rounded(bolt, 7), s.h)
+    s.h = s.h.astype(np.float32)
+    s.light(ao=22, reach=60)
+    warm = np.zeros_like(s.h)
+    for q in (1, 5):
+        warm += s.lamp((q + 0.5) / 8, 452, 150, 190) * 0.8
+    for q in range(8):
+        warm += s.lamp(q / 8, 372, 54, 46) * 0.9
+    v = (0.1 + s.lam * (0.35 + 0.65 * s.shadow) * 0.62) * s.ao + s.fbm(90, 4, 3) * 0.05
+    v = v * (0.5 + 0.5 * smooth(s.y, 60, 420))
+    vein = smooth(s.fbm(150, 5, 8, mode='ridge'), 0.86, 0.9) * 0.1
+    metal = np.maximum(np.maximum(frame, leaf), np.maximum(smooth(-np.abs(win + 9), -8, -7), smooth(-np.abs(s.y - 122), -4, -3)))
+    c = coat(s, v + vein, warm, metal)
+    # windows: moonlit glass with a sunburst fanlight
+    rr = np.sqrt(x * x + (s.y - 330) ** 2)
+    an = np.arctan2(330 - s.y, x)
+    glass = tones(0.35 + 0.5 * smooth(s.y, 640, 200) + 0.12 * s.fbm(200, 2, 4), inks('#1c3352', '#2f5478', '#5688a4', '#a4cdd2'))
+    bars = (np.abs(((x + 104) / 34.7) % 1 - 0.5) > 0.45) | (np.abs(((s.y - 330) / 62) % 1 - 0.5) > 0.475)
+    fan = (np.abs(np.sin(an * 4.5)) * rr < 2.2) | (np.abs(rr - 40) < 2) | (np.abs(rr - 72) < 1.4)
+    lead = np.where(s.y > 330, bars, fan)
+    glass = over(glass, rgb('#101c30'), lead)
+    glass = over(glass, rgb('#0c1626'), smooth(-win, -9, -4) * 0.6)
+    c = over(c, glass, win > 1)
+    c = over(c, rgb('#ffeebc'), (np.hypot((s.x + PERIOD / 16) % (PERIOD / 8) - PERIOD / 16, (s.y - 372) * 0.7) < 7))
+    # floor: a polished strip with everything in it upside down
+    f0 = int((y0 + fl) * K)
+    n = s.H - f0
+    ys = np.arange(n)
+    src = c[np.clip(f0 - 1 - (ys * 1.5).astype(int), 0, f0)]
+    tile = ((s.x / PERIOD * 32 + (ys[:, None] / K) ** 0.72 * 0.24) % 1 < 0.5) ^ ((s.x / PERIOD * 32 - (ys[:, None] / K) ** 0.72 * 0.24) % 1 < 0.5)
+    floor = over(np.broadcast_to(rgb('#131d31'), src.shape), rgb('#22324d'), tile)
+    c[f0:] = floor + (src - floor) * (0.5 * np.clip(1 - ys / n * 0.8, 0, 1))[:, None, None]
+    s.rgb = c
+    out.append(dict(img=s.finish(), p=0.06, top=640, lamps=[], cap=[0.05, 0.08, 0.14]))
+
+    # an arcade in front of it
+    s = Relief(PERIOD, 1050, 660, 9)
+    x, k = s.bay(6)
+    P6 = PERIOD / 6
+    A = arch(x, s.y, 166, 300)
+    pier = P6 / 2 - np.abs(x)
+    shaft = 34.0
+    s.h += np.where(A < 0, 20, 0)
+    s.h += smooth(-np.abs(A + 12), -12, -10) * 10
+    below = s.y > 318
+    col = below & (pier < shaft)
+    s.h = np.where(col, rounded(pier, shaft + 1) + 14 - np.abs(np.sin(np.arcsin(np.clip(pier / shaft, 0, 1)) * 7)) * 3.0, np.where(below & (A < 0), 8, s.h))
+    for yy, hh, ww in ((306, 12, 60), (322, 6, 48), (332, 4, 42), (708, 10, 48), (724, 12, 58)):
+        s.h = np.where((np.abs(s.y - yy) < hh) & (pier < ww), 52 - np.abs(s.y - yy) * 0.8 - (pier / ww) ** 4 * 14, s.h)
+    s.h += smooth(-np.abs(s.y - 96), -12, -10) * 16 + smooth(-np.abs(s.y - 70), -7, -5) * 26
+    s.h = s.h.astype(np.float32)
+    solid = (A < 0) & (~below | (pier < 60)) & ~((pier > shaft) & (s.y > 338) & (s.y < 698)) & ~((pier > 48) & (s.y > 318) & (s.y < 712))
+    floory = 736
+    s.a = np.where(solid | (s.y > floory), 1.0, 0.0).astype(np.float32)
+    s.light(ao=20, reach=60)
+    warm = np.zeros_like(s.h)
+    for q in range(6):
+        warm += s.lamp(q / 6, 412, 78, 92) * 1.3
+    v = (0.06 + s.lam * (0.35 + 0.65 * s.shadow) * 0.6) * s.ao + s.fbm(120, 4, 3) * 0.045
+    v *= 0.45 + 0.55 * smooth(s.y, 40, 420)
+    metal = np.where((pier < 62) & (((np.abs(s.y - 322) < 6)) | (np.abs(s.y - 332) < 4) | (np.abs(s.y - 708) < 10)), 1.0, 0) + smooth(-np.abs(A + 12), -4, -3) * (s.y < 306)
+    c = coat(s, v + smooth(s.fbm(170, 5, 8, mode='ridge'), 0.86, 0.9) * 0.08, warm, np.clip(metal, 0, 1))
+    lampx = np.abs(pier)
+    shade = (lampx < 11 + (s.y - 412) * -0.18) & (np.abs(s.y - 430) < 24)
+    c = over(c, tones(0.9 - lampx / 15, BRONZE), shade)
+    c = over(c, rgb('#fff2c8'), (np.hypot(lampx, (s.y - 404) * 1.1) < 13) & (s.y < 407))
+    f0 = int(floory * K); n = s.H - f0; ys = np.arange(n)
+    t = (ys[:, None] / K) ** 0.72 * 0.16
+    tile = ((s.x / PERIOD * 20 + t) % 1 < 0.5) ^ ((s.x / PERIOD * 20 - t) % 1 < 0.5)
+    floor = over(np.broadcast_to(rgb('#101a2d'), (n, s.W, 3)), rgb('#1f2f4a'), tile)
+    r = np.clip(f0 - 1 - (ys * 1.35).astype(int), 0, f0)
+    floor = floor + (c[r] - floor) * (s.a[r] * 0.5 * np.clip(1 - ys / n * 1.1, 0, 1)[:, None])[..., None]
+    pool = np.exp(-((((s.x + P6 / 2) % P6) - P6 / 2) / 110) ** 2 - ((ys[:, None] / K - 34) / 30) ** 2)
+    floor = over(floor, rgb('#8d6440'), np.floor(pool * 4) / 4 * 0.4)
+    c[f0:] = floor
+    s.rgb = c
+    out.append(dict(img=s.finish(), p=0.14, top=660, lamps=[], cap=[0.045, 0.07, 0.12]))
+    return dict(sky=['#0e1626', '#18253c', '#273a58', '#273a58'], sun=None, layers=out)
+
+
+# ── The Spire: inside a very tall idea ───────────────────────────────
+STONE = inks('#37355f', '#544f82', '#7a73a6', '#a59cc6', '#d6c9dd')
+IVY = inks('#2c4a50', '#3f6a5a', '#649064', '#9ab877')
+
+
+@scene
+def wall():
+    hazec = rgb('#f3cdb8')
+    out = []
+    s = Strip(330, 6, 90, 1200, seed=6)                         # the country, seen from a window
+    s.h = ((s.fbm(s.span / 5, 4, 1, gain=0.36) + 0.2) * 60 / s.sm * smooth(s.T, 0, 0.8)).astype(np.float32)
+    hedged(s, s.span / 26, tall=30, wide=16)
+    s.light()
+    DUSK = [f + (rgb('#7a73a6') - f) * 0.45 for f in FIELD]
+    keep = FIELD[:]
+    FIELD[:] = DUSK
+    c, k, edge = farmland(s, s.span / 26)
+    FIELD[:] = keep
+    river = smooth(-np.abs(s.fbm(s.span / 3, 3, 21)), -0.02, -0.012)
+    c = over(c, rgb('#f7dcc6'), river)
+    tr = s.plant('bush', 3600, 60, HEDGE + (rgb('#5f5c94') - HEDGE) * 0.4, smooth(s.fbm(s.span / 10, 4, 6), 0.1, 0.2), seed=3)
+    s.shadows(tr[::2])
+    c = over(c, tones(lit(s, 0.18), STONE), (s.shadow < 0.5) * 0.5)
+    s.print(c, (0.1, 0.66), hazec)
+    s.draw(tr)
+    out.append(sheet(s, 0.05, py=0.05))
+    sky = Sky(720, 71)
+    CL = inks('#a08fc0', '#c5aecb', '#e8c9cc', '#f9e0cf', '#fff4e4')
+    r = np.random.default_rng(9)
+    for q in range(16):
+        sky.cumulus((q + r.random()) / 16, 90 + (q * 263 % 600), 240 + 260 * r.random(), 80 + 60 * r.random(), CL, depth=0.5)
+    out.append(dict(img=sky.finish(), p=0.1, py=0.12, top=0, tile=True, drift=5))
+
+    T = PERIOD / 2
+    s = Relief(T, T, 0, 21)
+    n = 20
+    hh = T / n
+    row = np.floor(s.y / hh).astype(int)
+    q = s.x / T * 10 + (row % 2) * 0.5 + (_hash2(row.astype(np.int64), row.astype(np.int64) * 0, 3) - 0.5) * 0.3
+    ix = np.floor(q).astype(np.int64) % 10
+    # some blocks are two short ones
+    split = _hash2(*np.broadcast_arrays(ix, row.astype(np.int64)), 8) < 0.34
+    fx = q - np.floor(q)
+    cx = np.where(split, np.minimum(np.abs(fx - 0.5), np.minimum(fx, 1 - fx)), np.minimum(fx, 1 - fx)) * T / 10
+    fy = s.y / hh - row
+    e = np.minimum(cx, np.minimum(fy, 1 - fy) * hh)
+    tone = _hash2(*np.broadcast_arrays(ix * 2 + (split & (fx > 0.5)), row.astype(np.int64)), 5)
+    rough = s.fbm(46, 5, 2, tile=True)
+    s.h = (smooth(e, 1.0, 6.5) * (4 + tone * 3) + rough * 2.4).astype(np.float32)
+    # two windows
+    ivy = np.zeros_like(s.h)
+    hole = np.zeros_like(s.h)
+    for (u, y, w, tall) in ((0.27, 330, 108, 330), (0.77, 1010, 108, 330)):
+        x = (s.x - u * T + T / 2) % T - T / 2
+        yy = s.y - y
+        R_ = w * 1.5                                            # a pointed arch: two big circles leaning together
+        pt = lambda w: np.where(yy > 0, w - np.abs(x), np.minimum(R_ - np.hypot(np.abs(x) + R_ - w, yy), 1e3))
+        A = np.where(yy < tall, pt(w), -1e3)
+        A = np.minimum(A, tall - yy)
+        s.h = np.where(A > -26, 10 + rough * 2 + smooth(-np.abs(A + 20), -7, -4) * 9, s.h)
+        s.h = np.where(A > -8, 8 - np.clip(A + 8, 0, 34) * 1.5, s.h)
+        s.h = np.where((yy > tall) & (yy < tall + 20) & (np.abs(x) < w + 34), 26 - (yy - tall) * 0.4, s.h)
+        x2 = np.abs(x) - (w - 26) / 2
+        B = np.where(yy > 34, (w - 26) / 2 - 7 - np.abs(x2), (w - 26) / 2 - 7 - np.hypot(np.abs(x2) * 1.0, (yy - 34) * 0.72))
+        C = 24 - np.hypot(x, yy + 58)
+        inn = np.minimum(A - 26, tall - 8 - yy)
+        op = ((np.maximum(B, C) > 0) & (inn > 0))
+        s.h = np.where((A > 26) & ~op, -34 + np.clip(6 - np.maximum(B, C) * -0.6, 0, 6), s.h)
+        hole = np.where(op, 1.0, hole)
+    s.h = s.h.astype(np.float32)
+    s.light((0.55, -0.55, 0.62), reach=70, ao=24, wrap=True)
+    v = (0.12 + s.lam * (0.3 + 0.7 * s.shadow) * 0.78) * (0.35 + 0.65 * s.ao)
+    v = np.where((s.h > 9.5) | (s.h < -3), v, 0.5 + (v - 0.56) * 0.62) + (tone - 0.5) * 0.09 + s.fbm(260, 3, 13, tile=True) * 0.08      # keep the wall quiet: people are trying to climb it
+    c = tones(v, STONE, 0.3)
+    s.a = (1 - hole).astype(np.float32)
+    s.rgb = c
+    dep = np.zeros_like(s.h)
+    rng = np.random.default_rng(12)
+    img, al = np.array(c, np.float32), np.ones_like(s.h)
+    dd = np.full_like(s.h, 9.0)
+    for (u, y) in ((0.06, 200), (0.12, 330), (0.47, 760), (0.53, 880), (0.93, 560)):
+        for q in range(46):
+            t = rng.random()
+            px = (u * T + rng.normal() * 46 * (1 - t * 0.6)) * K
+            py = (y + t * 260 + rng.normal() * 18) * K
+            m = 7
+            bx = px + rng.normal(size=m) * 11 * K
+            by = py + rng.normal(size=m) * 9 * K
+            if by.max() < s.H - 40 * K and by.min() > 40 * K and px > 30 * K and px < s.W - 30 * K:
+                _blobs(img, al, dd, bx, by, (4 + 6 * rng.random(m)) * K, rng.random(m) * 6, 0.5, IVY, int(rng.integers(1 << 20)), 0.3, px, py, 26 * K, 0.0)
+    s.rgb = np.where(hole[..., None] > 0, c, img)
+    out.append(dict(img=s.finish(), p=0.55, py=0.55, top=0, tile=True, period=T, lamps=[]))
+    return dict(sky=['#6f84c8', '#b4a8d8', '#e8c4cc', '#f6d2ba'], sun=(0.66, 0.4, 0.06, '#fff0dc'), layers=out)
+
+
+# ── Bits to stand on the turf, painted to match ──────────────────────
+GORSE = inks('#3a5a38', '#7f8c3c', '#d3b13a', '#f8e272')
+
+
+def rocks(ramp):
+    def f(im, al, dp, x, y, S, seed):
+        r = np.random.default_rng(seed)
+        for q in range(3):
+            n, R_ = 6, S * (0.2 + 0.14 * r.random())
+            cx, cy = x + (q - 1) * S * 0.3, y - R_ * 0.45
+            a = r.random(n) * 6.283
+            _blobs(im, al, dp, cx + np.cos(a) * R_ * 0.42, cy + np.sin(a) * R_ * 0.26, R_ * (0.5 + 0.22 * r.random(n)), r.random(n) * R_ * 0.2, 0.5 - q * 0.01, ramp, int(seed + q), 0.0, cx, cy, R_, -0.05)
+    return f
+
+
+def drawn(paint, w, h):
+    def f(im, al, dp, x, y, S, seed):
+        k = S / h
+        q = Image.new('RGBA', (int(w * k * 2), int(h * k * 2)), (0, 0, 0, 0))
+        paint(seed)(ImageDraw.Draw(q), k * 2)
+        p = np.asarray(q.resize((int(w * k), int(h * k)), Image.LANCZOS), np.float32) / 255
+        _blit(im, al, dp, int(x - p.shape[1] / 2), int(y - p.shape[0]), p[..., :3], p[..., 3], 0.5)
+    return f
+
+
+def grown(kind, ramp, trunk='#4a3a2c'):
+    from engine import _round, _bush, _pine, _willow, _poplar, _palm, _cactus
+    g = dict(round=_round, bush=_bush, pine=_pine, willow=_willow, poplar=_poplar, palm=_palm, cactus=_cactus)[kind]
+    return lambda im, al, dp, x, y, S, seed: g(im, al, dp, x, y, S, 0.5, seed, ramp, rgb(trunk), 0.0)
+
+
+ASHY = inks('#1d1220', '#36202e', '#5c333a', '#99503e')
+# scene: kind → painter, height in virtual px
+VERGE = dict(
+    links=dict(round=(grown('round', WOOD), 104), poplar=(grown('poplar', WOOD), 132), gorse=(grown('bush', GORSE), 46)),
+    mesas=dict(saguaro=(grown('cactus', SAGUARO), 86), stones=(rocks(ROCK), 52)),
+    downs=dict(round=(grown('round', HEDGE), 104), blossom=(grown('round', BLOSSOM, '#6b4a44'), 98), gorse=(grown('bush', GORSE), 46)),
+    willows=dict(willow=(grown('willow', WILL), 124), round=(grown('round', WOLD), 104)),
+    alps=dict(pine=(grown('pine', FIR), 124), stones=(rocks(CRAG), 52)),
+    domes=dict(stones=(rocks(RUST), 54)),
+    ruin=dict(dead=(drawn(lambda sd: snag_(sd), 110, 120), 100), stones=(rocks(ASHY), 50)),
+    coils=dict(pine=(grown('pine', inks('#0d1b34', '#16304c', '#28506a', '#5c8ea6')), 110)),
+    cavern=dict(shroom=(drawn(lambda sd: toadstool, 84, 70), 58), crystal=(drawn(lambda sd: crystal(CRYST if sd % 2 else AMETH, sd), 90, 82), 78), stones=(rocks(CAVE), 50)),
+    concrete=dict(palm=(grown('palm', inks('#0f5a45', '#1c8a52', '#4fb85a', '#a5d860'), '#7a2e4a'), 150), shrub=(grown('bush', inks('#8f2a68', '#e8486c', '#ff8f55', '#ffd166')), 44)),
+    charts=dict(round=(grown('round', inks('#4a3e2c', '#8a7750', '#c9b683', '#efe3c2'), '#2f271c'), 88)),
+)
+
+
+def snag_(sd):
+    def paint(d, k):
+        q = np.random.default_rng(sd)
+
+        def limb(x, y, a, L, w):
+            x2, y2 = x + math.sin(a) * L, y - math.cos(a) * L
+            d.line([x * k, y * k, x2 * k, y2 * k], fill='#1f131d', width=max(1, int(w * k)))
+            d.line([(x + w * 0.3) * k, y * k, (x2 + w * 0.3) * k, y2 * k], fill='#a8563c', width=max(1, int(w * k * 0.3)))
+            if L > 9:
+                for sgn in (-1, 1):
+                    if q.random() < 0.9:
+                        limb(x2, y2, a + sgn * (0.3 + q.random() * 0.5), L * (0.55 + q.random() * 0.25), w * 0.62)
+        limb(55, 119, (q.random() - 0.5) * 0.2, 38, 7)
+    return paint
+
+
+def verge(scale=2):
+    """Every plant and rock, four of each, on one sheet. Returns the sheet and where things are."""
+    from engine import SS
+    k = scale * SS
+    rows, W, out = [], 2560, {}
+    for sc, kinds in VERGE.items():
+        for kind, (f, tall) in kinds.items():
+            h, w = int(tall * 1.3) * scale, int(max(tall * 1.3, 64)) * scale
+            strip = np.zeros((h, W, 4), np.float32)
+            quads = []
+            for q in range(4):
+                im, al, dp = np.zeros((h * SS, w * SS, 3), np.float32), np.zeros((h * SS, w * SS), np.float32), np.full((h * SS, w * SS), 9.0, np.float32)
+                f(im, al, dp, w * SS / 2.0, h * SS - 6.0 * SS, float(tall * k), 31 + q * 17)
+                a = al.reshape(h, SS, w, SS).mean((1, 3))
+                c = (im * al[..., None]).reshape(h, SS, w, SS, 3).mean((1, 3)) / np.maximum(a, 1e-4)[..., None]
+                strip[:, q * w:(q + 1) * w, :3], strip[:, q * w:(q + 1) * w, 3] = c, a
+                quads.append((q * w, 0, w, h))
+            rows.append((strip[:, :w * 4], sc, kind, quads))
+    # clouds that you can land on
+    CL = inks('#a9bccb', '#cbd8dd', '#eaeee6', '#fdfaf0', '#ffffff')
+    clouds = []
+    for q in range(4):
+        w, h = 440, 150
+        im, al, dp = np.zeros((h * SS, w * SS, 3), np.float32), np.zeros((h * SS, w * SS), np.float32), np.full((h * SS, w * SS), 9.0, np.float32)
+        r = np.random.default_rng(70 + q)
+        n = 26
+        t = np.linspace(-1, 1, n)
+        br = (20 + 26 * np.sqrt(1 - t * t * 0.96) * (0.7 + 0.5 * r.random(n))) * SS
+        bx = (w / 2 + t * (w / 2 - 34) * 0.93) * SS
+        by = (h - 12) * SS - br * (0.9 + 0.9 * np.sqrt(1 - t * t * 0.98) * r.random(n))
+        from engine import _cloud
+        _cloud(im, al, dp, bx, by, br, r.random(n) * 10 * SS, 0.5, CL, 70 + q, float(w * SS / 2), float((h - 12) * SS), float(w * SS), float(h * SS))
+        a = al.reshape(h, SS, w, SS).mean((1, 3))
+        c = (im * al[..., None]).reshape(h, SS, w, SS, 3).mean((1, 3)) / np.maximum(a, 1e-4)[..., None]
+        clouds.append(np.dstack([c, a]))
+    rows.append((np.concatenate(clouds, 1), 'clouds', 'cloud', [(q * 440, 0, 440, 150) for q in range(4)]))
+    # tallest first, shelf by shelf
+    rows.sort(key=lambda r: -r[0].shape[0])
+    x = y = tall = 0
+    sheet_ = np.zeros((4096, W, 4), np.float32)
+    for img, sc, kind, quads in rows:
+        h, w = img.shape[:2]
+        if x + w > W:
+            x, y, tall = 0, y + tall, 0
+        sheet_[y:y + h, x:x + w] = img
+        out.setdefault(sc, {})[kind] = [(a + x, y, c, d) for a, b, c, d in quads]
+        x, tall = x + w, max(tall, h)
+    return sheet_[:y + tall], out

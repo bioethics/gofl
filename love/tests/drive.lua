@@ -4,6 +4,7 @@ return function(App, file, args)
   local env = setmetatable({ App = App, args = args }, { __index = _G })
   local dir = os.getenv("SHOTS") or "/tmp"
   local G = require("src.gfx")
+  require("src.render.backdrop").hurry = true               -- pictures should not catch the scenery arriving
   love.errorhandler = function(m) io.stderr:write("CRASH " .. debug.traceback(tostring(m), 2) .. "\n"); os.exit(1) end
   love.timer.getDelta = function() return 1 / 60 end
   local mx, my = 0, 0

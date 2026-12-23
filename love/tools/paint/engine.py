@@ -138,6 +138,8 @@ class Strip:
         L /= np.linalg.norm(L)
         self.L = L
         dx = self.span / NX
+        # the near edge settles to level, so no hill is sliced open where the sheet stops
+        self.h = np.where(self.h > 0, self.h * smooth(self.T, -0.01, 0.15), self.h).astype(np.float32)
         gx = (np.roll(self.h, -2, 1) - np.roll(self.h, 2, 1)) / (4 * dx)
         gz = np.gradient(self.h, self.z, axis=0)
         n = 1 / np.sqrt(gx * gx + gz * gz + 1)
@@ -267,6 +269,78 @@ class Strip:
             c = np.where(m[..., None], up, c)
         out = np.concatenate([np.clip(c, 0, 1), np.clip(ap, 0, 1)[..., None]], 2)
         return out
+
+
+class Relief:
+    """A wall seen square on. Heights are virtual px towards you; the light comes from the upper right."""
+
+    def __init__(self, wide, high, top, seed):
+        self.W, self.H = int(round(wide * K / SS)) * SS, int(round(high * K / SS)) * SS
+        self.wide, self.high, self.top, self.seed = wide, self.H / K, top, seed
+        self.x = ((np.arange(self.W, dtype=np.float32) + 0.5) / K)[None]
+        self.y = ((np.arange(self.H, dtype=np.float32) + 0.5) / K)[:, None]
+        self.h = np.zeros((self.H, self.W), np.float32)
+        self.a = np.ones((self.H, self.W), np.float32)
+        self.lamps = []
+
+    def fbm(self, size, octaves=4, seed=0, mode='soft', gain=0.5, stretch=1.0, tile=False):
+        px = max(1, round(self.wide / size))
+        X, Y = np.broadcast_arrays(self.x, self.y * stretch)
+        f = lambda dy: _fbm(X, Y + dy, px, px / self.wide, octaves, self.seed * 101 + seed, {'soft': 0, 'ridge': 1, 'billow': 2}[mode], gain)
+        n = f(0.0)
+        if tile:                                             # cross-fade so the top meets the bottom
+            w = smooth(self.y, self.high * 0.75, self.high)
+            n = n * (1 - w) + f(-self.high * stretch) * w
+        return n
+
+    def bay(self, n, shift=0.0):
+        """Signed distance from the middle of the nearest of n bays, and which bay."""
+        q = self.x / self.wide * n + shift
+        return (q - np.floor(q) - 0.5) * (self.wide / n), np.floor(q).astype(int) % n
+
+    def light(self, sun=(0.5, -0.62, 0.6), reach=90, ao=26, wrap=False):
+        gx = (np.roll(self.h, -1, 1) - np.roll(self.h, 1, 1)) * K / 2
+        gy = np.gradient(self.h, axis=0) * K
+        n = 1 / np.sqrt(gx * gx + gy * gy + 1)
+        L = np.array(sun) / np.linalg.norm(sun)
+        self.n = (-gx * n, -gy * n, n)
+        self.lam = np.clip(-gx * n * L[0] - gy * n * L[1] + n * L[2], 0, 1)
+        f = math.hypot(L[0], L[1])
+        sh = np.zeros_like(self.h)
+        d = 2.0
+        while d < reach * K:
+            q = np.roll(self.h, (-round(d * L[1] / f), -round(d * L[0] / f)), (0, 1))
+            if not wrap:
+                e = abs(round(d * L[1] / f))
+                q[:e] = 0
+            sh = np.maximum(sh, q - self.h - d / K * L[2] / f)
+            d += max(1.5, d * 0.03)
+        self.shadow = 1 - np.clip(sh * 0.8, 0, 1)
+        from scipy.ndimage import gaussian_filter
+        q = SS * 2
+        lo = self.h[::q, ::q]
+        g = gaussian_filter(lo, ao * K / q, mode=('wrap' if wrap else 'nearest', 'wrap'))
+        g = np.repeat(np.repeat(g, q, 0), q, 1)[:self.H, :self.W]
+        self.ao = np.clip(1 - np.clip(g - self.h, 0, None) / (ao * 1.1), 0.25, 1)
+        return self.lam
+
+    def lamp(self, u, y, r, z=60.0):
+        """Light from a lamp standing z proud of the wall: 0..1."""
+        dx = (self.x - u * self.wide + self.wide / 2) % self.wide - self.wide / 2
+        dy = self.y - y
+        dz = z - self.h
+        d = np.sqrt(dx * dx + dy * dy + dz * dz)
+        k = np.clip((-dx * self.n[0] - dy * self.n[1] + dz * self.n[2]) / d, 0, 1)
+        return k / (1 + (d / r) ** 2)
+
+    def finish(self):
+        self.rgb = np.broadcast_to(self.rgb, (self.H, self.W, 3))
+        h2, w2 = self.H // SS, self.W // SS
+        f = lambda q: q.reshape(h2, SS, w2, SS, -1).mean((1, 3))
+        ap = f(self.a)
+        c = f(self.rgb * self.a[..., None]) / np.maximum(ap, 1e-4)
+        c = np.where(ap < 1e-3, f(self.rgb), c)
+        return np.concatenate([np.clip(c, 0, 1), np.clip(ap, 0, 1)], 2).astype(np.float32)
 
 
 # ── Kernels ──────────────────────────────────────────────────────────

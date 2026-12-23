@@ -169,6 +169,6 @@ function App.stick()                                       -- left stick, with i
   end
   return 0, 0
 end
-function love.quit() Save.write() end
+function love.quit() Save.write(); require("src.render.backdrop").quit() end
 
 return App
