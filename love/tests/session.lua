@@ -16,17 +16,28 @@ end
 
 -- A decent club golfer: tries a spread of swings in a copy of the world, plays the best one slightly off.
 local shadow
-local function try(s, dx, dy)
+-- What the hands do in mid-air: "far" spends flaps to stay up, "pin" slams when the ball is over a cup.
+local function hands(w, plan, pin)
+  local b = w.ball
+  if plan.flap and b.vy > 4.5 and w.kit.flapsLeft > 0 and w.flapT == 0 then w:flapPress(); w:flapRelease() end
+  if plan.slam and w.kit.slamsLeft > 0 and w.slamT == 0 then
+    for _, h in ipairs(w.cups) do
+      if not h.gone and h.i >= pin and math.abs(b.x + b.vx * 8 - h.x) < 12 and b.y < h.y - 20 then w:slamPress(); w:slamRelease(); break end
+    end
+  end
+end
+local function try(s, plan, pin)
   local w, q = s.world, shadow
   local a, b = q.ball, w.ball
   q.geo, q.cups, q.liquids, q.state, q.captor, q.compassRide, q.rockets, q.grace, q.birdT = w.geo, w.cups, w.liquids, "play", nil, nil, {}, 99, 1e9
   a.x, a.y, a.vx, a.vy, a.resting, a.a = b.x, b.y, 0, 0, true, b.a
   q.restX, q.restY = b.x, b.y
   for k, v in pairs(w.kit) do q.kit[k] = v end
-  q.kit.shots, q.kit.drive = 5, w.kit.drive
+  q.kit.shots, q.kit.drive, q.flapT, q.slamT = 5, w.kit.drive, 0, 0
   q.critters, q.sky = function() end, function() end
-  q:shoot(dx, dy)
-  for _ = 1, 420 do
+  q:shoot(plan.dx, plan.dy)
+  for i = 1, 600 do
+    if i > 20 then hands(q, plan, pin) end
     q:tick()
     if q.state == "sinking" then return a.x, a.y, "sink", q.sink.cup.i end
     if q.state == "held" then return a.x, a.y, "lost" end
@@ -38,25 +49,26 @@ local function choose(s)
   local w = s.world
   local boost = 1 + w.kit.drive * T.driveStep * w:stat("driveStr")
   local up = w.level.vertical
-  local best, bdx, bdy = -1e18, 150, -150
+  local best, plan, pin = -1e18, { dx = 150, dy = -150 }, math.max(1, s.passed - 3)
   local last = w.kit.shots == 1
-  local target = math.max(1, s.passed - 3)
-  for n = 1, 26 do
+  local spare = w.kit.flapsLeft > 0 and (last or w.kit.flapsLeft >= w.kit.shots or math.random() < 0.5)
+  for n = 1, 28 do
     local a = up and -30 - math.random() * 120 or -12 - math.random() * 66
     if not up and math.random() < 0.08 then a = 180 - a end
     a = math.rad(a)
-    local d = T.maxDrag * boost * ((last or n > 13) and 0.2 + math.random() * 0.8 or 0.75 + math.random() * 0.25)
-    local dx, dy = math.cos(a) * d, math.sin(a) * d
-    local x, y, how, hole = try(s, dx, dy)
+    local d = T.maxDrag * boost * ((last or n > 14) and 0.2 + math.random() * 0.8 or 0.75 + math.random() * 0.25)
+    local p = { dx = math.cos(a) * d, dy = math.sin(a) * d, flap = spare and n % 2 == 0, slam = w.kit.slamsLeft > 0 and n % 4 < 2 }
+    local x, y, how, hole = try(s, p, pin)
     local v = up and -y or x
-    if how == "sink" then v = 1e6 + hole * 1e4
-    elseif how == "lost" then v = v - 4000 end
-    if v > best then best, bdx, bdy = v, dx, dy end
+    -- a hole in the hand beats a bit more fairway, the more so the richer it is
+    if how == "sink" then v = v + 1500 + hole * 900 + (hole == s.holes and 1e6 or 0) elseif how == "lost" then v = v - 4000 end
+    if v > best then best, plan = v, p end
   end
   local e, k = math.rad((math.random() + math.random() - 1) * 1.6), 1 + (math.random() + math.random() - 1) * 0.02
-  return (bdx * math.cos(e) - bdy * math.sin(e)) * k, (bdx * math.sin(e) + bdy * math.cos(e)) * k
+  plan.dx, plan.dy = (plan.dx * math.cos(e) - plan.dy * math.sin(e)) * k, (plan.dx * math.sin(e) + plan.dy * math.cos(e)) * k
+  plan.pin = pin
+  return plan
 end
-
 local function shop(s)
   for _ = 1, 40 do
     local pick
@@ -76,25 +88,19 @@ for _, c in ipairs(C.list) do
       shadow = World.new(s.level, s.world.ball.def, s:loadout())
       local ticks, t0, ev = 0, os.clock(), {}
       s.world:on(function(e, a) if e == "lost" then e = "lost@" .. U.round(s.world.ball.x) end ev[e] = (ev[e] or 0) + 1 end)
-      local done, air = nil, 0
+      local done, air, plan = nil, 0, nil
       local sunk, stuck = {}, 0
-      while s.round <= 60 and os.clock() - t0 < 20 do
+      while s.round <= 60 and os.clock() - t0 < (tonumber(os.getenv("BUDGET") or "") or 20) do
         local w, b = s.world, s.world.ball
         if s.result then
           sunk[#sunk + 1] = (s.result.sunk or 0) .. "/" .. s.result.total
           if s.result.finished then done = s.result; break end
           shop(s); s:teeOff()
-        elseif w.state == "play" and b.resting then w:shoot(choose(s)); air = 0
+        elseif w.state == "play" and b.resting then plan = choose(s); w:shoot(plan.dx, plan.dy); air = 0
         else
           air = air + 1
           if air > 60 * 60 then stuck = stuck + 1; print("   STUCK", c.id, U.round(b.x), U.round(b.y), b.vx, b.vy); w:lose("gone", 5); air = 0 end
-          if not b.resting and w.state == "play" and air > 20 then
-            -- flap to stay up, slam near a cup
-            if b.vy > 5 and w.kit.flapsLeft > 0 and w.flapT == 0 then w:flapPress(); w:flapRelease() end
-            for _, h in ipairs(w.cups) do
-              if not h.gone and w.kit.slamsLeft > 0 and w.slamT == 0 and (w.kit.shots == 0 or h.i == s.holes) and math.abs(b.x + b.vx * 9 - h.x) < 14 then w:slamPress(); w:slamRelease() end
-            end
-          end
+          if not b.resting and w.state == "play" and air > 20 then hands(w, plan, plan.pin) end
         end
         s:update(); ticks = ticks + 1
       end

@@ -170,6 +170,7 @@ end
 
 -- Scrolling window: UI.scroll(id, x, y, w, h, contentHeight) … draw … UI.endScroll()
 function UI.scroll(id, x, y, w, h, tall)
+  id = "scroll:" .. id                                     -- a button may well have the same name
   local s = UI.state[id] or { y = 0, to = 0 }
   UI.state[id] = s
   local room = math.max(0, tall - h)

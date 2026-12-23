@@ -27,6 +27,7 @@ return function(App, file, args)
   function env.down(k) keys[k] = true; love.keypressed(k, k, false) end
   function env.up(k) keys[k] = nil; love.keyreleased(k, k) end
   function env.key(k) env.down(k); env.wait(1); env.up(k); env.frame(1) end
+  function env.wheel(y) love.wheelmoved(0, y) end
   function env.type(s) for c in s:gmatch(".") do love.textinput(c) end end
   local f = assert(loadfile(file)); setfenv(f, env)
   local co = coroutine.create(f)

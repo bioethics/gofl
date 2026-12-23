@@ -214,7 +214,7 @@ local function studbook(dt)
         return
       end
     end
-    if UI.button("none", "NONE OF THEM", cx + 34, y0 + 374, 142, 42, { size = 14, kind = "paper" }) then litter = nil end
+    if UI.button("none", "NONE OF THEM", cx + 34, y0 + 374, 156, 42, { size = 14, kind = "paper" }) then litter = nil end
   end
   -- the shelf
   local all = {}

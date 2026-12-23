@@ -105,8 +105,8 @@ function S.draw(dt)
   G.w, G.h = gw, gh
   lg.pop()
   G.set("#1d3326", 0.8); lg.setLineWidth(1); lg.rectangle("line", ix, iy, iw, ih)
-  if UI.button("play", "PLAY IT", px + pw / 2 - 206, y0 + h - 58, 200, 48, { size = 19, kind = "red", main = true, sound = "page" }) then go("play", { course = C.custom(U.copy(o), seed), back = "custom" }) end
-  if UI.button("draw", "TAKE IT TO THE DRAWING BOARD", px + pw / 2 + 6, y0 + h - 58, 270, 48, { size = 13.5, kind = "paper", sound = "page" }) then
+  if UI.button("play", "PLAY IT", px + pw / 2 - 236, y0 + h - 58, 180, 48, { size = 19, kind = "red", main = true, sound = "page" }) then go("play", { course = C.custom(U.copy(o), seed), back = "custom" }) end
+  if UI.button("draw", "TAKE IT TO THE DRAWING BOARD", px + pw / 2 - 46, y0 + h - 58, 290, 48, { size = 14, kind = "paper", sound = "page" }) then
     local lvl = C.custom(U.copy(o), seed).make(seed)
     lvl.palette = o.palette; lvl.name = "Plot " .. seed
     go("editor", { level = lvl })

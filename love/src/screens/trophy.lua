@@ -29,21 +29,24 @@ function S.draw(dt)
   G.text("For the record", x, y - 4, "script", 34, G.c.red)
   y = y + 48
   local st = Save.data.stats
-  for _, r in ipairs({ { "Holes sunk", U.commas(st.holesSunk) }, { "Courses finished", U.commas(st.coursesCompleted) }, { "Money earned", "$" .. U.commas(st.earned) }, { "Hits taken", U.commas(st.shots) }, { "Furthest round", U.commas(math.floor(st.longest / 10)) .. " yd" }, { "Balls bred", tostring(st.balls) } }) do
-    G.text(r[1], x, y, "body", 16, G.c.ink); G.text(r[2], x0 + lw - 28, y, "bold", 16, G.c.moss, { align = "right" })
-    G.set(G.c.line, 0.6); lg.setLineWidth(0.8); lg.line(x, y + 23, x0 + lw - 28, y + 23); y = y + 27
+  local half = (lw - 56) / 2
+  for i, r in ipairs({ { "Holes sunk", U.commas(st.holesSunk) }, { "Courses", U.commas(st.coursesCompleted) }, { "Hits taken", U.commas(st.shots) }, { "Earned", "$" .. U.commas(st.earned) }, { "Furthest", U.commas(math.floor(st.longest / 10)) .. " yd" }, { "Balls bred", tostring(st.balls) } }) do
+    local xx = x + ((i - 1) % 2) * (half + 8)
+    G.text(r[1], xx, y, "body", 14.5, G.c.ink); G.text(r[2], xx + half - 8, y - 1, "bold", 15, G.c.moss, { align = "right" })
+    G.set(G.c.line, 0.6); lg.setLineWidth(0.8); lg.line(xx, y + 23, xx + half - 8, y + 23)
+    if i % 2 == 0 then y = y + 29 end
   end
   -- the honours board: best round per course
   y = y + 8
   G.text("COURSES", x, y, "caps", 13, G.c.brass, { track = 3 }); y = y + 21
-  local col = (lw - 56) / 2
+  local col = half
   for i, c in ipairs(C.list) do
     local sc = Save.data.scores[c.id]
     local xx, yy = x + ((i - 1) % 2) * col, y + math.floor((i - 1) / 2) * 23
     if sc then G.icon(G.tiers[math.max(1, sc.tier)].icon, xx + 7, yy + 9, 7, G.tiers[math.max(1, sc.tier)].color) else G.set("#d3c6a4"); lg.circle("fill", xx + 7, yy + 10, 3) end
     G.text(c.name .. (sc and "  " .. sc.best or ""), xx + 20, yy, "body", 13.5, sc and G.c.ink or "#a3977a")
   end
-  y = y + 7 * 23 + 10
+  y = y + 7 * 23 + 14
   -- perks
   G.text("PRIVILEGES OF MEMBERSHIP", x, y, "caps", 13, G.c.brass, { track = 3 }); y = y + 22
   for _, p in ipairs(Session.perks) do
@@ -54,7 +57,7 @@ function S.draw(dt)
     elseif UI.button("perk-" .. p.id, tostring(p.stars), x0 + lw - 96, y + 4, 68, 32, { kind = Save.data.stars >= p.stars and "red" or "paper", icon = "star", iconColor = G.c.gold, size = 15, disabled = Save.data.stars < p.stars, sound = "purchase" }) then
       Save.data.stars = Save.data.stars - p.stars; Save.data.perks[p.id] = "on"; Save.write()
     end
-    y = y + 50
+    y = y + 52
   end
   -- achievements
   local ax, aw = x0 + lw + 22, W - lw - 40
@@ -70,7 +73,7 @@ function S.draw(dt)
     G.set(got and G.c.line or "#5f7f6a", got and 1 or 0.6); lg.setLineWidth(1); lg.rectangle("line", xx + 4, yy + 4, cw - 8, 70, 3)
     G.icon(got and "ribbon" or "lock", xx + 28, yy + 38, got and 15 or 10, got and G.c.gold or "#6d8f7b")
     G.text(a.name, xx + 54, yy + 11, "title", 17, got and G.c.ink or "#d9cba0")
-    G.text(a.desc, xx + 54, yy + 34, "italic", 12.5, got and G.c.soft or "#a9b89a", { wrap = cw - 104, lead = 1 })
+    G.text(a.desc, xx + 54, yy + 34, "italic", 12.5, got and G.c.soft or "#a9b89a", { wrap = cw - 74, lead = 1 })
     UI.stars("+" .. a.stars, xx + cw - 12, yy + 13, 14, got and G.c.ink or "#d9cba0", "right")
   end
   UI.endScroll()
